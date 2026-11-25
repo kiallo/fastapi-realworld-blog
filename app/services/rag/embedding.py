@@ -1,0 +1,37 @@
+"""向量化封装 —— 全局只加载一次模型。
+
+fastembed 的 embed() 是同步阻塞的，在 async 代码里必须丢到线程池，
+否则一次上千块的批量会卡住整个事件循环。
+"""
+
+from functools import lru_cache
+from typing import Iterable
+
+import numpy as np
+from fastembed import TextEmbedding
+
+MODEL_NAME = "BAAI/bge-small-zh-v1.5"   # 512 维，约 95 MB
+BATCH_SIZE = 64
+
+
+@lru_cache(maxsize=1)
+def get_embedder() -> TextEmbedding:
+    """模型只加载一次；lru_cache 保证进程内单例。"""
+    return TextEmbedding(model_name=MODEL_NAME)
+
+
+def embed_texts(texts: Iterable[str]) -> np.ndarray:
+    """把文本列表变成 (n, 512) 的 float32 矩阵。
+
+    normalize 之后，余弦相似度就等价于点积，检索时省一次除法。
+    """
+    vectors = list(get_embedder().embed(list(texts), batch_size=BATCH_SIZE))
+    matrix = np.asarray(vectors, dtype=np.float32)
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return matrix / norms
+
+
+def embed_query(text: str) -> np.ndarray:
+    """单条查询向量，形状 (512,)。"""
+    return embed_texts([text])[0]

@@ -2,18 +2,18 @@
 
 [[package]]
 name = "aiosql"
-version = "15.0"
+version = "13.4"
 description = "Simple SQL in Python"
 optional = false
-python-versions = ">=3.10"
+python-versions = ">=3.9"
 groups = ["main"]
 files = [
-    {file = "aiosql-15.0-py3-none-any.whl", hash = "sha256:ba659870914258790da77a999902c0b7712d58754ca2bd335cf2be34a8433b42"},
-    {file = "aiosql-15.0.tar.gz", hash = "sha256:744939fdfb3e0c36d88ccaf1f73cb1cf8cc38e7052666b884502db99aff8f3fd"},
+    {file = "aiosql-13.4-py3-none-any.whl", hash = "sha256:f5dc4a93484a96ee9008f8488cc1be100e1ebf08cd2135ccade89975332bf49f"},
+    {file = "aiosql-13.4.tar.gz", hash = "sha256:da6ebb4d5e735753853007a7d574e60761338fc6ca8d95d6d95b5d85d7b1354d"},
 ]
 
 [package.extras]
-dev = ["black", "coverage", "flake8", "mypy (<1.19) ; implementation_name == \"pypy\"", "mypy ; implementation_name != \"pypy\"", "pyright", "pytest", "pytest-asyncio", "ruff", "types-setuptools"]
+dev = ["black", "coverage", "flake8", "mypy", "pyright", "pytest", "pytest-asyncio", "ruff", "types-setuptools"]
 dev-duckdb = ["duckdb ; implementation_name != \"pypy\""]
 dev-mariadb = ["mariadb"]
 dev-mssql = ["pymssql"]
@@ -3671,4 +3671,4 @@ dev = ["black (>=19.3b0) ; python_version >= \"3.6\"", "pytest (>=4.6.2)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.15"
-content-hash = "8afbb06a6fa20c84dcc848aa659ae989fd45d9a56422f160819eabb925d08005"
+content-hash = "634e4e9d189577a729ae0cdf8e7c3be13daef46f458d835a429f0f030bff8ce8"

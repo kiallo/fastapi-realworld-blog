@@ -1,0 +1,51 @@
+{"q": "为什么 P95 没有下降", "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"]}
+{"q": "压测的基线怎么建，波动多少才算正常", "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"]}
+{"q": "可观测性的日志、指标、面板各解决什么问题", "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"]}
+{"q": "幂等键和分布式锁有什么区别", "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}
+{"q": "异步任务有哪几个状态，为什么需要 running", "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}
+{"q": "重试次数上限是怎么算出来的", "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}
+{"q": "角色和权限分别存在哪里", "gold_slugs": ["28-rbacjiao-se-yu-quan-xian"]}
+{"q": "401 和 403 的区别是什么", "gold_slugs": ["28-rbacjiao-se-yu-quan-xian", "11-drfren-zheng-yu-quan-xian"]}
+{"q": "缓存穿透、击穿、雪崩怎么解决", "gold_slugs": ["04-redishuan-cun-ce-lue"]}
+{"q": "Cache-Aside 的读写流程是什么", "gold_slugs": ["04-redishuan-cun-ce-lue"]}
+{"q": "JWT 为什么要配 Redis 白名单才能撤销", "gold_slugs": ["05-redishui-hua-guan-li"]}
+{"q": "Redis 五种数据类型分别用在什么场景", "gold_slugs": ["03-redisshu-ju-lei-xing-yu-ji-ben-cao-zuo"]}
+{"q": "MySQL 索引为什么用 B+ 树而不是二叉树", "gold_slugs": ["24-mysql"]}
+{"q": "事务的隔离级别和 MVCC 是什么关系", "gold_slugs": ["24-mysql"]}
+{"q": "慢查询怎么定位和优化", "gold_slugs": ["24-mysql"]}
+{"q": "Django 从 SQLite 迁移到 MySQL 要注意哪些坑", "gold_slugs": ["26-djangoqian-mysqlyu-dan-yuan-ce-shi"]}
+{"q": "DRF 里认证和权限有什么区别", "gold_slugs": ["11-drfren-zheng-yu-quan-xian"]}
+{"q": "为什么要用 ViewSet 和 Mixins 组织接口", "gold_slugs": ["10-drfshi-tu-yu-lu-you", "13-djangobo-ke-apixiang-mu-zheng-he"]}
+{"q": "axios 拦截器一般用来做什么", "gold_slugs": ["17-axioslian-diao-fastapi"]}
+{"q": "Nginx 和 Gunicorn 各自负责什么", "gold_slugs": ["20-gunicornyu-nginxbu-shu"]}
+{"q": "混合检索为什么要把向量和关键词结果融合", "gold_slugs": ["31-ragjian-suo-ceng"]}
+{"q": "Vue3 里 ref 和 reactive 怎么选", "gold_slugs": ["14-vue3qi-bu-yu-mo-ban-yu-fa", "15-zu-jian-hua-yu-zu-he-shi-api"]}
+{"q": "旧登录态怎么立刻作废", "gold_slugs": ["05-redishui-hua-guan-li"]}
+{"q": "同一个活儿被点了两次，怎么只干一遍", "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}
+{"q": "QPS 极差 1.45% 是怎么算的", "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"]}
+{"q": "缓存 TTL 300 秒和 60 秒分别对应什么", "gold_slugs": ["04-redishuan-cun-ce-lue"]}
+{"q": "中间件的执行顺序是怎么定的", "gold_slugs": ["01-zhong-jian-jian-yu-yi-lai-zhu-ru"]}
+{"q": "依赖注入和普通函数调用有什么区别", "gold_slugs": ["01-zhong-jian-jian-yu-yi-lai-zhu-ru"]}
+{"q": "WebSocket 的连接怎么管理", "gold_slugs": ["02-hou-tai-ren-wu-yu-websocket"]}
+{"q": "缓存和数据库怎么保证最终一致", "gold_slugs": ["04-redishuan-cun-ce-lue"]}
+{"q": "会话为什么要有过期时间", "gold_slugs": ["05-redishui-hua-guan-li"]}
+{"q": "Django 项目里每个文件分别负责什么", "gold_slugs": ["07-djangoji-chu-yu-xiang-mu-jie-gou"]}
+{"q": "模型字段改了以后怎么同步到数据库", "gold_slugs": ["08-djangomo-xing-yu-shu-ju-ku"]}
+{"q": "序列化器的校验逻辑写在哪一层", "gold_slugs": ["09-drfru-men-yu-xu-lie-hua-qi"]}
+{"q": "Router 是怎么自动生成 URL 的", "gold_slugs": ["10-drfshi-tu-yu-lu-you"]}
+{"q": "接口限流一般怎么做", "gold_slugs": ["11-drfren-zheng-yu-quan-xian"]}
+{"q": "Django 一个请求从进来到返回经过哪些层", "gold_slugs": ["12-djangoye-wu-liu-cheng-guan-tong-fu-xi"]}
+{"q": "v-if 和 v-show 有什么区别", "gold_slugs": ["14-vue3qi-bu-yu-mo-ban-yu-fa"]}
+{"q": "父子组件之间怎么传值", "gold_slugs": ["15-zu-jian-hua-yu-zu-he-shi-api"]}
+{"q": "路由守卫用来做什么", "gold_slugs": ["16-lu-you-yu-zhuang-tai-guan-li"]}
+{"q": "前端怎么统一处理 401", "gold_slugs": ["17-axioslian-diao-fastapi"]}
+{"q": "前后端联调时跨域怎么解决", "gold_slugs": ["17-axioslian-diao-fastapi", "06-xiang-mu-zheng-he-yu-fu-xi"]}
+{"q": "Shell 脚本里文件权限 755 是什么意思", "gold_slugs": ["19-linuxji-chu-yu-shelljiao-ben"]}
+{"q": "为什么用 systemd 而不是 nohup 启服务", "gold_slugs": ["20-gunicornyu-nginxbu-shu"]}
+{"q": "云服务器上部署要开哪些端口", "gold_slugs": ["21-yun-fu-wu-qi-bu-shu-quan-zhan"]}
+{"q": "TCP 三次握手为什么不能是两次", "gold_slugs": ["22-ji-suan-ji-wang-luo"]}
+{"q": "进程和线程的区别，死锁的四个条件", "gold_slugs": ["23-cao-zuo-xi-tong"]}
+{"q": "EXPLAIN 里 type 有哪些级别", "gold_slugs": ["24-mysql"]}
+{"q": "结构化输出怎么保证模型一定返回 JSON", "gold_slugs": ["25-2-aiying-yong-gong-cheng-di-2zhou-jie-gou-hua-shu-chu-yu-gong-ju-diao-yong"]}
+{"q": "RAG 的召回率和准确率怎么评估", "gold_slugs": ["25-4-aiying-yong-gong-cheng-di-4zhou-ragjian-suo-yu-ping-ce"]}
+{"q": "简历里没做的事该怎么写", "gold_slugs": ["30-shou-kou-yu-biao-da"]}

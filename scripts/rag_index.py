@@ -15,9 +15,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.core.config import get_app_settings                    # noqa: E402
-from app.services.rag.chunking import chunk_many, tokenize      # noqa: E402
-from app.services.rag.embedding import embed_texts              # noqa: E402
+from app.core.config import get_app_settings  # noqa: E402
+from app.services.rag.chunking import chunk_many, tokenize  # noqa: E402
+from app.services.rag.embedding import embed_texts  # noqa: E402
 
 
 async def fetch_articles(conn, limit: int | None) -> list[dict]:
@@ -56,8 +56,13 @@ async def main(limit: int | None) -> None:
                     """,
                     [
                         (
-                            c["article_id"], c["slug"], c["title"], c["author"],
-                            c["heading"], c["ord"], c["content"],
+                            c["article_id"],
+                            c["slug"],
+                            c["title"],
+                            c["author"],
+                            c["heading"],
+                            c["ord"],
+                            c["content"],
                             tokenize(c["content"] + " " + c["title"] + " " + c["heading"]),
                             v.tolist(),
                         )

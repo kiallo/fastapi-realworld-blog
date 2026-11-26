@@ -8,10 +8,10 @@ from loguru import logger
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.api.routes.api import router as api_router
-from app.core.responses import UTF8JSONResponse
 from app.core.config import get_app_settings
 from app.core.middleware import LoggingMiddleware, TimingMiddleware
 from app.core.observability import ObservabilityMiddleware
+from app.core.responses import UTF8JSONResponse
 from app.services.summary import build_summary_service
 
 

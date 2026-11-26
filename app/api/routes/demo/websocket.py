@@ -105,14 +105,12 @@ async def websocket_endpoint(websocket: WebSocket, username: str):
 async def handle_command(command: str, username: str, websocket: WebSocket):
     """处理特殊命令"""
     if command == "/help":
-        await websocket.send_text(
-            """
+        await websocket.send_text("""
 📖 可用命令：
 /help - 显示帮助
 /users - 查看在线用户
 /quit - 退出聊天室
-        """
-        )
+        """)
 
     elif command == "/users":
         users = list(manager.user_connections.keys())

@@ -10,7 +10,7 @@ from typing import Iterable
 import numpy as np
 from fastembed import TextEmbedding
 
-MODEL_NAME = "BAAI/bge-small-zh-v1.5"   # 512 维，约 95 MB
+MODEL_NAME = "BAAI/bge-small-zh-v1.5"  # 512 维，约 95 MB
 BATCH_SIZE = 64
 
 
@@ -41,4 +41,5 @@ def embed_query(text: str) -> np.ndarray:
     bge 系列是"非对称检索"模型：查询要带指令前缀，文档不带。
     两边都不加前缀时，短查询的排序会明显变差（实测"缓存穿透"会命中无关文章）。
     """
-    return embed_texts([QUERY_PREFIX + text])[0]
+    vector: np.ndarray = embed_texts([QUERY_PREFIX + text])[0]
+    return vector

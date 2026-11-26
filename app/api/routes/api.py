@@ -1,7 +1,8 @@
 from fastapi import APIRouter
 
-from app.api.routes import authentication, hello, items, users
+from app.api.routes import authentication, hello, items
 from app.api.routes import rag as rag_routes
+from app.api.routes import users
 from app.api.routes.articles import articles_summary
 from app.api.routes.articles.articles_common import router as articles_common_router
 from app.api.routes.articles.articles_resource import router as articles_router

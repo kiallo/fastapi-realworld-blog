@@ -7,10 +7,10 @@
 import re
 from typing import Iterable
 
-import jieba
+import jieba  # type: ignore[import-untyped]
 
-MAX_CHARS = 400        # 单块上限：超过就按段落再切
-MIN_CHARS = 30         # 太短的块（只有标题或一句话）丢掉，避免噪声
+MAX_CHARS = 400  # 单块上限：超过就按段落再切
+MIN_CHARS = 30  # 太短的块（只有标题或一句话）丢掉，避免噪声
 
 STOPWORDS = set(
     "的 了 是 在 我 有 和 就 不 人 都 一 一个 上 也 很 到 说 要 去 你 会 着 没有 看 好 这 那 "
@@ -98,9 +98,7 @@ def to_embed_text(title: str, heading: str, content: str) -> str:
     return f"{head}\n{plain}" if head else plain
 
 
-def chunk_article(
-    *, article_id: int, slug: str, title: str, author: str, body: str
-) -> list[dict]:
+def chunk_article(*, article_id: int, slug: str, title: str, author: str, body: str) -> list[dict]:
     """把一篇文章拆成若干块，每块带定位用的元数据。"""
     chunks: list[dict] = []
     ord_ = 0

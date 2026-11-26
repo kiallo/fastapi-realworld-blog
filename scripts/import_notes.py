@@ -92,13 +92,17 @@ async def main(args: argparse.Namespace) -> None:
         print("\n[dry-run] 未写入数据库。去掉 --dry-run 才会真导入。")
         return
 
-    pool = await asyncpg.create_pool(dsn=str(get_app_settings().database_url), min_size=1, max_size=2)
+    pool = await asyncpg.create_pool(
+        dsn=str(get_app_settings().database_url), min_size=1, max_size=2
+    )
     try:
         async with pool.acquire() as conn:
             author_id = await conn.fetchval("SELECT id FROM users WHERE username = $1", args.author)
             if author_id is None:
-                raise SystemExit(f"找不到用户 {args.author}，现有用户：" +
-                                 str([r["username"] for r in await conn.fetch("SELECT username FROM users")]))
+                raise SystemExit(
+                    f"找不到用户 {args.author}，现有用户："
+                    + str([r["username"] for r in await conn.fetch("SELECT username FROM users")])
+                )
 
             async with conn.transaction():
                 for slug, title, desc, body in rows:
@@ -112,7 +116,11 @@ async def main(args: argparse.Namespace) -> None:
                             body = EXCLUDED.body,
                             updated_at = now()
                         """,
-                        slug, title, desc, body, author_id,
+                        slug,
+                        title,
+                        desc,
+                        body,
+                        author_id,
                     )
             total = await conn.fetchval("SELECT count(*) FROM articles")
             imported = await conn.fetchval(

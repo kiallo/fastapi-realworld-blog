@@ -11,8 +11,8 @@ import numpy as np
 from app.services.rag.chunking import tokenize
 from app.services.rag.embedding import embed_query
 
-RRF_K = 60          # RRF 平滑常数
-RECALL_N = 30       # 每路召回条数
+RRF_K = 60  # RRF 平滑常数
+RECALL_N = 30  # 每路召回条数
 # 两路权重：向量负责语义，关键词只做"精确词"补位。
 # 相等权重时，关键词的分词噪声（怎么/防/透）会把无关文章顶上来。
 WEIGHTS = {"vector": 1.0, "keyword": 0.6}
@@ -35,7 +35,7 @@ class Hit:
     heading: str
     content: str
     score: float
-    source: str        # vector | keyword | both
+    source: str  # vector | keyword | both
 
 
 class Retriever:
@@ -49,8 +49,7 @@ class Retriever:
                 "SELECT id, article_id, slug, title, heading, content, embedding FROM rag_chunks"
             )
             _CHUNK_CACHE = [
-                {**dict(r), "vec": np.asarray(r["embedding"], dtype=np.float32)}
-                for r in rows
+                {**dict(r), "vec": np.asarray(r["embedding"], dtype=np.float32)} for r in rows
             ]
         return _CHUNK_CACHE
 
@@ -59,13 +58,13 @@ class Retriever:
         if not chunks:
             return []
         q = embed_query(query)
-        mat = np.stack([c["vec"] for c in chunks])      # (N, 512)，已归一化
-        sims = mat @ q                                   # 点积即余弦
+        mat = np.stack([c["vec"] for c in chunks])  # (N, 512)，已归一化
+        sims = mat @ q  # 点积即余弦
         top = np.argsort(-sims)[:n]
         return [(chunks[i]["id"], float(sims[i])) for i in top]
 
     async def _keyword_recall(self, query: str, n: int) -> list[tuple[int, float]]:
-        tokens = tokenize(query)          # ★ 必须与入库用同一个分词器
+        tokens = tokenize(query)  # ★ 必须与入库用同一个分词器
         if not tokens:
             return []
         rows = await self._conn.fetch(

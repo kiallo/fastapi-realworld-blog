@@ -5,16 +5,16 @@ Revises: 28ad94a24edf
 Create Date: 2026-11-25 16:06:09.783481
 
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
-
 # revision identifiers, used by Alembic.
-revision: str = '02defe520873'
-down_revision: Union[str, Sequence[str], None] = '28ad94a24edf'
+revision: str = "02defe520873"
+down_revision: Union[str, Sequence[str], None] = "28ad94a24edf"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

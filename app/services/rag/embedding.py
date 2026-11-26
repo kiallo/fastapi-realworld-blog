@@ -32,6 +32,13 @@ def embed_texts(texts: Iterable[str]) -> np.ndarray:
     return matrix / norms
 
 
+QUERY_PREFIX = "为这个句子生成表示以用于检索相关文章："  # bge 中文模型的官方查询指令
+
+
 def embed_query(text: str) -> np.ndarray:
-    """单条查询向量，形状 (512,)。"""
-    return embed_texts([text])[0]
+    """单条查询向量，形状 (512,)。
+
+    bge 系列是"非对称检索"模型：查询要带指令前缀，文档不带。
+    两边都不加前缀时，短查询的排序会明显变差（实测"缓存穿透"会命中无关文章）。
+    """
+    return embed_texts([QUERY_PREFIX + text])[0]

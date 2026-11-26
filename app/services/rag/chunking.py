@@ -13,7 +13,10 @@ MAX_CHARS = 400        # 单块上限：超过就按段落再切
 MIN_CHARS = 30         # 太短的块（只有标题或一句话）丢掉，避免噪声
 
 STOPWORDS = set(
-    "的 了 是 在 我 有 和 就 不 人 都 一 一个 上 也 很 到 说 要 去 你 会 着 没有 看 好 这 那".split()
+    "的 了 是 在 我 有 和 就 不 人 都 一 一个 上 也 很 到 说 要 去 你 会 着 没有 看 好 这 那 "
+    "怎么 怎样 如何 为什么 为何 什么 哪些 哪个 是否 可以 需要 应该 以及 或者 还是 "
+    "这个 那个 这些 那些 我们 他们 你们 自己 如果 因为 所以 但是 而且 然后 现在 "
+    "介绍 说明 解释 请问 告诉 一下 一般 通常 主要".split()
 )
 
 _HEADING = re.compile(r"^##\s+(.*)$", re.MULTILINE)
@@ -29,20 +32,35 @@ def tokenize(text: str) -> str:
 
 
 def split_markdown(text: str) -> list[tuple[str, str]]:
-    """返回 [(heading, content), ...]；第一个 ## 之前的内容 heading 为空串。"""
-    matches = list(_HEADING.finditer(text))
-    if not matches:
-        return [("", text.strip())] if text.strip() else []
+    """返回 [(heading, content), ...]；第一个 ## 之前的内容 heading 为空串。
 
+    ⚠️ 必须跳过代码块：教案里有 git status / diff 的输出，
+    其中会出现以 "## " 开头的行（如 "## main...origin/main"）。
+    按正则直接匹配会把代码里的注释当成标题，整块内容被错误归组。
+    """
     parts: list[tuple[str, str]] = []
-    head = text[: matches[0].start()].strip()
-    if head:
-        parts.append(("", head))
+    heading = ""
+    buf: list[str] = []
+    in_fence = False
 
-    for i, m in enumerate(matches):
-        start = m.end()
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        parts.append((m.group(1).strip(), text[start:end].strip()))
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            buf.append(line)
+            continue
+
+        if not in_fence and line.startswith("## "):
+            if "".join(buf).strip():
+                parts.append((heading, "\n".join(buf).strip()))
+            heading = line[3:].strip()
+            buf = []
+            continue
+
+        buf.append(line)
+
+    if "".join(buf).strip():
+        parts.append((heading, "\n".join(buf).strip()))
     return parts
 
 
@@ -61,6 +79,23 @@ def _split_long(content: str) -> list[str]:
     if buf:
         out.append(buf)
     return out
+
+
+_CODE_FENCE = re.compile(r"```.*?```", re.DOTALL)
+
+
+def to_embed_text(title: str, heading: str, content: str) -> str:
+    """给向量化用的文本：标题 + 小节名 + 剥掉代码后的正文。
+
+    教案/技术文里代码块占比很高，直接把原文拿去 embedding，
+    语义会被 ``` 和符号稀释——实测"缓存穿透"会排到 README 的代码片段上。
+    代码仍保留在 content 里（生成时要引用），只是不参与向量化。
+    """
+    plain = _CODE_FENCE.sub(" ", content)
+    plain = re.sub(r"[#>|`*_\-]{2,}", " ", plain)
+    plain = re.sub(r"\s+", " ", plain).strip()
+    head = f"{title} {heading}".strip()
+    return f"{head}\n{plain}" if head else plain
 
 
 def chunk_article(
@@ -83,6 +118,7 @@ def chunk_article(
                     "heading": heading,
                     "ord": ord_,
                     "content": piece,
+                    "embed_text": to_embed_text(title, heading, piece),
                 }
             )
             ord_ += 1

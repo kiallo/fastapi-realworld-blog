@@ -24,7 +24,7 @@ async def fetch_articles(conn, limit: int | None) -> list[dict]:
     sql = """
         SELECT a.id, a.slug, a.title, a.body, u.username AS author
         FROM articles a JOIN users u ON u.id = a.author_id
-        WHERE a.slug NOT LIKE 'seed-%'
+        WHERE a.slug NOT LIKE 'seed-%' AND a.slug NOT LIKE 'test-page-%'
         ORDER BY a.id
     """
     rows = await conn.fetch(sql) if limit is None else await conn.fetch(sql + " LIMIT $1", limit)
@@ -43,7 +43,7 @@ async def main(limit: int | None) -> None:
             print(f"切出块 {len(chunks)} 个，平均每篇 {len(chunks)/max(len(articles),1):.1f}")
 
             print("向量化（首次会下载模型，约 95MB）…")
-            vectors = embed_texts([c["content"] for c in chunks])
+            vectors = embed_texts([c["embed_text"] for c in chunks])
 
             async with conn.transaction():
                 await conn.execute("TRUNCATE rag_chunks RESTART IDENTITY")

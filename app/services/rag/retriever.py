@@ -13,6 +13,9 @@ from app.services.rag.embedding import embed_query
 
 RRF_K = 60          # RRF 平滑常数
 RECALL_N = 30       # 每路召回条数
+# 两路权重：向量负责语义，关键词只做"精确词"补位。
+# 相等权重时，关键词的分词噪声（怎么/防/透）会把无关文章顶上来。
+WEIGHTS = {"vector": 1.0, "keyword": 0.6}
 
 _CHUNK_CACHE: Optional[list[dict]] = None
 
@@ -67,8 +70,8 @@ class Retriever:
             return []
         rows = await self._conn.fetch(
             """
-            SELECT id, ts_rank(to_tsvector('simple', search_text),
-                               plainto_tsquery('simple', $1)) AS rank
+            SELECT id, ts_rank_cd(to_tsvector('simple', search_text),
+                                  plainto_tsquery('simple', $1), 32) AS rank
             FROM rag_chunks
             WHERE to_tsvector('simple', search_text) @@ plainto_tsquery('simple', $1)
             ORDER BY rank DESC
@@ -79,7 +82,7 @@ class Retriever:
         )
         return [(r["id"], float(r["rank"])) for r in rows]
 
-    async def search(self, query: str, top_k: int = 5) -> list[Hit]:
+    async def search(self, query: str, top_k: int = 5, dedupe: bool = True) -> list[Hit]:
         vec = await self._vector_recall(query, RECALL_N)
         kw = await self._keyword_recall(query, RECALL_N)
 
@@ -87,11 +90,26 @@ class Retriever:
         sources: dict[int, set[str]] = {}
         for name, hits in (("vector", vec), ("keyword", kw)):
             for rank, (cid, _score) in enumerate(hits, start=1):
-                scores[cid] = scores.get(cid, 0.0) + 1.0 / (RRF_K + rank)
+                scores[cid] = scores.get(cid, 0.0) + WEIGHTS[name] / (RRF_K + rank)
                 sources.setdefault(cid, set()).add(name)
 
-        ranked = sorted(scores.items(), key=lambda kv: -kv[1])[:top_k]
         chunks = {c["id"]: c for c in await self._load()}
+
+        # 同一篇文章会被切成多块且分数接近，会把前排占满。
+        # 默认按 slug 去重：每篇只留分数最高的那一块。
+        ordered = sorted(scores.items(), key=lambda kv: -kv[1])
+        ranked: list[tuple[int, float]] = []
+        seen_slugs: set[str] = set()
+        for cid, sc in ordered:
+            c = chunks.get(cid)
+            if c is None:
+                continue
+            if dedupe and c["slug"] in seen_slugs:
+                continue
+            ranked.append((cid, sc))
+            seen_slugs.add(c["slug"])
+            if len(ranked) >= top_k:
+                break
         out: list[Hit] = []
         for cid, s in ranked:
             c = chunks.get(cid)

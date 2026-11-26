@@ -11,6 +11,7 @@ from app.api.routes.api import router as api_router
 from app.core.config import get_app_settings
 from app.core.middleware import LoggingMiddleware, TimingMiddleware
 from app.core.observability import ObservabilityMiddleware
+from app.core.responses import UTF8JSONResponse
 from app.services.summary import build_summary_service
 
 
@@ -79,7 +80,12 @@ def get_application() -> FastAPI:
     settings.configure_logging()
 
     # ③ 创建 FastAPI 实例（绑定生命周期）
-    application = FastAPI(lifespan=lifespan, **settings.fastapi_kwargs)
+    # ★ 显式声明 charset：Windows 的 PS 5.1 只有看到 charset 才会按 UTF-8 解码
+    application = FastAPI(
+        lifespan=lifespan,
+        default_response_class=UTF8JSONResponse,
+        **settings.fastapi_kwargs,
+    )
 
     # 把配置挂到 app.state 上（方便各模块访问）
     application.state.settings = settings

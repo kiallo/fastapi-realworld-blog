@@ -1,0 +1,130 @@
+"""混合检索：向量 + 关键词，RRF 融合。
+
+千级块直接在内存里算余弦；关键词走 PostgreSQL 的 tsvector。
+"""
+
+from dataclasses import dataclass
+from typing import Optional
+
+import numpy as np
+
+from app.services.rag.chunking import tokenize
+from app.services.rag.embedding import embed_query
+
+RRF_K = 60  # RRF 平滑常数
+RECALL_N = 30  # 每路召回条数
+# 两路权重：向量负责语义，关键词只做"精确词"补位。
+# 相等权重时，关键词的分词噪声（怎么/防/透）会把无关文章顶上来。
+WEIGHTS = {"vector": 1.0, "keyword": 0.6}
+
+_CHUNK_CACHE: Optional[list[dict]] = None
+
+
+def reset_cache() -> None:
+    """重建索引后调用（或直接重启服务）。"""
+    global _CHUNK_CACHE
+    _CHUNK_CACHE = None
+
+
+@dataclass
+class Hit:
+    chunk_id: int
+    article_id: int
+    slug: str
+    title: str
+    heading: str
+    content: str
+    score: float
+    source: str  # vector | keyword | both
+
+
+class Retriever:
+    def __init__(self, conn) -> None:
+        self._conn = conn
+
+    async def _load(self) -> list[dict]:
+        global _CHUNK_CACHE
+        if _CHUNK_CACHE is None:
+            rows = await self._conn.fetch(
+                "SELECT id, article_id, slug, title, heading, content, embedding FROM rag_chunks"
+            )
+            _CHUNK_CACHE = [
+                {**dict(r), "vec": np.asarray(r["embedding"], dtype=np.float32)} for r in rows
+            ]
+        return _CHUNK_CACHE
+
+    async def _vector_recall(self, query: str, n: int) -> list[tuple[int, float]]:
+        chunks = await self._load()
+        if not chunks:
+            return []
+        q = embed_query(query)
+        mat = np.stack([c["vec"] for c in chunks])  # (N, 512)，已归一化
+        sims = mat @ q  # 点积即余弦
+        top = np.argsort(-sims)[:n]
+        return [(chunks[i]["id"], float(sims[i])) for i in top]
+
+    async def _keyword_recall(self, query: str, n: int) -> list[tuple[int, float]]:
+        tokens = tokenize(query)  # ★ 必须与入库用同一个分词器
+        if not tokens:
+            return []
+        rows = await self._conn.fetch(
+            """
+            SELECT id, ts_rank_cd(to_tsvector('simple', search_text),
+                                  plainto_tsquery('simple', $1), 32) AS rank
+            FROM rag_chunks
+            WHERE to_tsvector('simple', search_text) @@ plainto_tsquery('simple', $1)
+            ORDER BY rank DESC
+            LIMIT $2
+            """,
+            tokens,
+            n,
+        )
+        return [(r["id"], float(r["rank"])) for r in rows]
+
+    async def search(self, query: str, top_k: int = 5, dedupe: bool = True) -> list[Hit]:
+        vec = await self._vector_recall(query, RECALL_N)
+        kw = await self._keyword_recall(query, RECALL_N)
+
+        scores: dict[int, float] = {}
+        sources: dict[int, set[str]] = {}
+        for name, hits in (("vector", vec), ("keyword", kw)):
+            for rank, (cid, _score) in enumerate(hits, start=1):
+                scores[cid] = scores.get(cid, 0.0) + WEIGHTS[name] / (RRF_K + rank)
+                sources.setdefault(cid, set()).add(name)
+
+        chunks = {c["id"]: c for c in await self._load()}
+
+        # 同一篇文章会被切成多块且分数接近，会把前排占满。
+        # 默认按 slug 去重：每篇只留分数最高的那一块。
+        ordered = sorted(scores.items(), key=lambda kv: -kv[1])
+        ranked: list[tuple[int, float]] = []
+        seen_slugs: set[str] = set()
+        for cid, sc in ordered:
+            c = chunks.get(cid)
+            if c is None:
+                continue
+            if dedupe and c["slug"] in seen_slugs:
+                continue
+            ranked.append((cid, sc))
+            seen_slugs.add(c["slug"])
+            if len(ranked) >= top_k:
+                break
+        out: list[Hit] = []
+        for cid, s in ranked:
+            c = chunks.get(cid)
+            if not c:
+                continue
+            src = sources.get(cid, set())
+            out.append(
+                Hit(
+                    chunk_id=cid,
+                    article_id=c["article_id"],
+                    slug=c["slug"],
+                    title=c["title"],
+                    heading=c["heading"],
+                    content=c["content"],
+                    score=s,
+                    source="both" if len(src) == 2 else next(iter(src), "vector"),
+                )
+            )
+        return out

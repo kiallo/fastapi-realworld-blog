@@ -1,6 +1,8 @@
 from fastapi import APIRouter
 
-from app.api.routes import authentication, hello, items, users
+from app.api.routes import authentication, hello, items
+from app.api.routes import rag as rag_routes
+from app.api.routes import users
 from app.api.routes.articles import articles_summary
 from app.api.routes.articles.articles_common import router as articles_common_router
 from app.api.routes.articles.articles_resource import router as articles_router
@@ -31,3 +33,4 @@ router.include_router(demo_tasks_router, tags=["demo"], prefix="/tasks")
 router.include_router(demo_websocket_router, tags=["demo"], prefix="/ws")
 router.include_router(session_demo.router, prefix="/demo")
 router.include_router(articles_summary.router, prefix="/articles", tags=["articles"])
+router.include_router(rag_routes.router, prefix="/rag", tags=["rag"])

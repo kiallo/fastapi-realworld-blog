@@ -71,7 +71,12 @@ class SummaryTaskStore:
             "created_at": task.created_at.isoformat(),
             "updated_at": task.updated_at.isoformat(),
         }
-        await cast("Awaitable[int]", self._redis.hset(key, mapping=mapping))
+        # redis 6 的 hset 签名要求 Mapping[Union[bytes,str,int,float], ...]，
+        # dict[str, str] 的 key 不协变对不上；这些字段全是 str，运行期没问题。
+        await cast(
+            "Awaitable[int]",
+            self._redis.hset(key, mapping=mapping),  # type: ignore[arg-type]
+        )
         await self._redis.expire(key, TASK_TTL_SECONDS)
 
     # ---------- 幂等键 ----------

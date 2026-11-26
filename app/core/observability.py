@@ -29,6 +29,34 @@ Send = Callable[[Message], Awaitable[None]]
 # 注意：不要用真实路径兜底 —— 那正是"基数爆炸"的来源（见 4.3）。
 UNMATCHED_PATH = "__unmatched__"
 
+
+def _path_template(scope: MutableMapping[str, Any], route: Any) -> str:
+    """取"带前缀的路由模板"，用作指标 label。
+
+    why：fastapi>=0.141 的 include_router 变成延迟挂载（_IncludedRouter），
+    子路由的 route.path 只剩 "/ping"，父前缀 "/api" 不在里面了。
+    直接把 route.path 打进 label，Grafana 上看到的路径会缺一段。
+
+    做法：拿真实 path，把每个路径参数的值换回 {name}。
+      /api/articles/post-1  →  /api/articles/{slug}
+    既补回前缀，又不会让每个 slug 变成一条新时序（基数爆炸）。
+    """
+    route_path: str | None = getattr(route, "path", None)
+    raw_path: str = str(scope.get("path", "") or "")
+
+    if not route_path:
+        return UNMATCHED_PATH
+    if raw_path == route_path or raw_path.startswith(route_path.rstrip("/") + "/"):
+        return route_path  # 老版本行为，route.path 已含前缀
+
+    template: str = raw_path
+    for key, value in (scope.get("path_params") or {}).items():
+        if value is None:
+            continue
+        template = template.replace(str(value), "{%s}" % key)
+    return str(template or route_path)
+
+
 # 超过这个耗时就单独打一条 WARNING。原来硬编码在 TimingMiddleware 里是 1.0 秒，
 # 而你的 P95 才 100 多毫秒 —— 等于永远不报警。
 SLOW_REQUEST_SECONDS = 0.3
@@ -93,7 +121,7 @@ class ObservabilityMiddleware:
             #   FastAPI 的 APIRoute.matches() 会把路由对象写进 child_scope["route"]，
             #   所以这里能拿到模板 /api/articles/{slug}。
             route = scope.get("route")
-            path_label = getattr(route, "path", None) or UNMATCHED_PATH
+            path_label = _path_template(scope, route)
             method = scope.get("method", "UNKNOWN")
             status_label = str(status_code)
 

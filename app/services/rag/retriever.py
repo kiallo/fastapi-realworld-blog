@@ -3,6 +3,8 @@
 千级块直接在内存里算余弦；关键词走 PostgreSQL 的 tsvector。
 """
 
+import asyncio
+from functools import partial
 from dataclasses import dataclass
 from typing import Optional
 
@@ -10,6 +12,7 @@ import numpy as np
 
 from app.services.rag.chunking import tokenize
 from app.services.rag.embedding import embed_query
+from app.services.rag.rerank import rerank_scores
 
 RRF_K = 60  # RRF 平滑常数
 RECALL_N = 30  # 每路召回条数
@@ -81,9 +84,18 @@ class Retriever:
         )
         return [(r["id"], float(r["rank"])) for r in rows]
 
-    async def search(self, query: str, top_k: int = 5, dedupe: bool = True) -> list[Hit]:
-        vec = await self._vector_recall(query, RECALL_N)
-        kw = await self._keyword_recall(query, RECALL_N)
+    async def search(
+        self,
+        query: str,
+        top_k: int = 5,
+        dedupe: bool = True,
+        rerank: bool = False,
+    ) -> list[Hit]:
+        # 重排需要"比 top_k 更多的候选"，否则重排等于对已排好的 5 条再排一次。
+        recall_k = max(RECALL_N, top_k)
+
+        vec = await self._vector_recall(query, recall_k)
+        kw = await self._keyword_recall(query, recall_k)
 
         scores: dict[int, float] = {}
         sources: dict[int, set[str]] = {}
@@ -107,8 +119,20 @@ class Retriever:
                 continue
             ranked.append((cid, sc))
             seen_slugs.add(c["slug"])
-            if len(ranked) >= top_k:
+            if len(ranked) >= recall_k:      # ★ 原先是 top_k，现在留够候选给重排
                 break
+
+        # ★ 新增：交叉编码器重排。只改顺序，不改集合。
+        if rerank and len(ranked) > 1:
+            ids = [cid for cid, _ in ranked]
+            docs = [chunks[cid]["content"] for cid in ids]
+            # rerank_scores 是同步阻塞的（ONNX 前向），必须丢线程池，
+            # 否则这 300~600 ms 里整个事件循环停摆，别的请求全排队。
+            rerank_result: list[float] = await asyncio.to_thread(
+                partial(rerank_scores, query, docs)
+            )
+            ranked = sorted(zip(ids, rerank_result), key=lambda kv: -kv[1])
+        ranked = ranked[:top_k]
         out: list[Hit] = []
         for cid, s in ranked:
             c = chunks.get(cid)

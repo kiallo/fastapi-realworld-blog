@@ -12,6 +12,7 @@ from app.core.config import get_app_settings
 from app.core.middleware import LoggingMiddleware, TimingMiddleware
 from app.core.observability import ObservabilityMiddleware
 from app.core.responses import UTF8JSONResponse
+from app.services.rag.answer import build_answer_service
 from app.services.summary import build_summary_service
 
 
@@ -45,11 +46,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     summary_service = build_summary_service(settings)
     app.state.summary_service = summary_service
+    
+    answer_service = build_answer_service(settings)
+    app.state.answer_service = answer_service
 
     yield  # 应用在此处运行，处理请求
 
     if summary_service is not None:
         await summary_service.aclose()
+
+    if answer_service is not None:
+        await answer_service.aclose()
 
     # --- 关闭 ---
     logger.info("正在关闭数据库连接...")

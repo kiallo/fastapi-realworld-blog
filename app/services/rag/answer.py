@@ -13,6 +13,7 @@ import asyncio
 import json
 from dataclasses import dataclass, field
 from math import isfinite
+import time
 from typing import Any, AsyncIterator, Optional, cast
 
 from fastapi import HTTPException, Request
@@ -26,6 +27,11 @@ from openai import (
     RateLimitError,
 )
 
+from app.core.metrics import (
+    RAG_ANSWER_TOKENS_TOTAL,
+    RAG_REFUSED_TOTAL,
+    RAG_SEARCH_DURATION,
+)
 from app.core.settings.app import AppSettings
 from app.services.rag.prompt import build_messages
 from app.services.rag.retriever import Hit
@@ -141,6 +147,7 @@ class AnswerService:
         citations = normalize_citations(data.get("citations"), used)
 
         if confidence < self._min_confidence:
+            RAG_REFUSED_TOTAL.labels(reason="low_confidence").inc()
             logger.info(f"RAG 拒答 reason=low_confidence confidence={confidence:.3f}")
             return AnswerResult(
                 answer=REFUSAL_TEXT,
@@ -152,6 +159,9 @@ class AnswerService:
                 output_tokens=tokens_out,
                 cost_yuan=cost,
             )
+
+        RAG_ANSWER_TOKENS_TOTAL.labels(direction="input").inc(tokens_in)
+        RAG_ANSWER_TOKENS_TOTAL.labels(direction="output").inc(tokens_out)
 
         return AnswerResult(
             answer=text,
@@ -226,6 +236,7 @@ class AnswerService:
            拿 0.3 当阈值会把所有问题都拒掉。调用方负责判断，见 4.4 的路由。
         """
         if not hits:
+            RAG_REFUSED_TOTAL.labels(reason="no_hit").inc()
             logger.info("RAG 拒答 reason=no_hit")
             return AnswerResult(
                 answer=REFUSAL_TEXT,
@@ -235,6 +246,7 @@ class AnswerService:
                 reason="no_hit",
             )
         if min_score > 0.0 and hits[0].score < min_score:
+            RAG_REFUSED_TOTAL.labels(reason="low_score").inc()
             logger.info(f"RAG 拒答 reason=low_score score={hits[0].score:.3f}")
             return AnswerResult(
                 answer=REFUSAL_TEXT,
@@ -247,6 +259,7 @@ class AnswerService:
 
     async def _complete(self, messages: list[dict[str, str]]) -> tuple[str, int, int]:
         """非流式调用，返回 (正文, input_tokens, output_tokens)。"""
+        started = time.perf_counter()
         try:
             response = await asyncio.wait_for(
                 self._client.chat.completions.create(
@@ -265,6 +278,10 @@ class AnswerService:
         except APIConnectionError as exc:
             raise AnswerError("LLM 连接失败") from exc
 
+        RAG_SEARCH_DURATION.labels(stage="generate").observe(
+            time.perf_counter() - started
+        )
+        
         usage = response.usage
         return (
             response.choices[0].message.content or "",

@@ -3,6 +3,9 @@
 千级块直接在内存里算余弦；关键词走 PostgreSQL 的 tsvector。
 """
 
+import time
+
+from app.core.metrics import RAG_SEARCH_DURATION
 import asyncio
 from dataclasses import dataclass
 from functools import partial
@@ -114,6 +117,7 @@ class Retriever:
         rerank: bool = False,
     ) -> list[Hit]:
         # 重排需要"比 top_k 更多的候选"，否则重排等于对已排好的 5 条再排一次。
+        started = time.perf_counter()
         recall_k = max(RECALL_N, top_k)
 
         vec = await self._vector_recall(query, recall_k)
@@ -144,15 +148,18 @@ class Retriever:
             if len(ranked) >= recall_k:  # ★ 原先是 top_k，现在留够候选给重排
                 break
 
+        RAG_SEARCH_DURATION.labels(stage="retrieve").observe(time.perf_counter() - started)
+
         # ★ 新增：交叉编码器重排。只改顺序，不改集合。
         if rerank and len(ranked) > 1:
+            rerank_started = time.perf_counter()
             ids = [cid for cid, _ in ranked]
-            # ★ 喂 rerank_text() 而不是 content：剥代码 + 限长，理由见函数 docstring。
-            docs = [rerank_text(chunks[cid]) for cid in ids]
-            # rerank_scores 是同步阻塞的（ONNX 前向），必须丢线程池，
-            # 否则这 300~600 ms 里整个事件循环停摆，别的请求全排队。
+            docs = [chunks[cid]["content"] for cid in ids]
             rerank_result: list[float] = await asyncio.to_thread(
                 partial(rerank_scores, query, docs)
+            )
+            RAG_SEARCH_DURATION.labels(stage="rerank").observe(
+                time.perf_counter() - rerank_started
             )
             ranked = sorted(zip(ids, rerank_result), key=lambda kv: -kv[1])
         ranked = ranked[:top_k]

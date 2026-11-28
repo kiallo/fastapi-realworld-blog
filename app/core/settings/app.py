@@ -54,7 +54,7 @@ class AppSettings(BaseAppSettings):
     rag_rerank_enabled: bool = True
     # 拒答阈值。0.0 = 不过滤（只拦"无命中"）。
     # 跑完 scripts/rag_score_dist.py 后，把这里改成实测出来的分界值。
-    rag_rerank_min_score: float = 0.0
+    rag_rerank_min_score: float = 0.0  # 本机实测两组重叠，保持 0.0（第 2 层不过滤）
     rag_answer_min_confidence: float = 0.4
     # 塞进 prompt 的上下文字符上限。1 个汉字 ≈ 1 token，4000 字约 4000 token。
     rag_answer_max_context_chars: int = 4000

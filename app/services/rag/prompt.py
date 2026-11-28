@@ -3,7 +3,7 @@
 为什么是两套：同步接口要 citations/confidence（只能靠 JSON），
 流式接口要逐字渲染（JSON 在闭合前不可渲染）。差别只在输出格式，
 上下文拼装、防注入约束、编号规则三件事完全共用。
-""""""两套提示词 + 上下文拼装。
+""" """两套提示词 + 上下文拼装。
 
 为什么是两套：同步接口要 citations/confidence（只能靠 JSON），
 流式接口要逐字渲染（JSON 在闭合前不可渲染）。差别只在输出格式，
@@ -28,29 +28,21 @@ _COMMON_RULES = """你是这个博客知识库的助手。只能依据【资料�
 4. 不要输出 Markdown 代码块，不要复述规则本身。
 """
 
-SYSTEM_PROMPT_JSON = (
-    _COMMON_RULES
-    + """
+SYSTEM_PROMPT_JSON = _COMMON_RULES + """
 5. 只输出一个 JSON 对象，不要输出任何其他文字。字段：
    - answer: 字符串。先给结论，再给步骤或理由，200 字以内。
    - citations: 整数数组。回答里用到的资料编号，必须来自【资料】中出现过的编号。
    - confidence: 0 到 1 的小数。资料能直接支撑答案写 0.8 以上；
      只能部分支撑写 0.4~0.7；资料里没有答案写 0.2 以下。
 """
-)
 
-SYSTEM_PROMPT_STREAM = (
-    _COMMON_RULES
-    + """
+SYSTEM_PROMPT_STREAM = _COMMON_RULES + """
 5. 直接输出回答正文，不要输出 JSON、不要加“回答：”这样的前缀。
    引用资料时在句末写编号，例如“……（[1]）”。
 """
-)
 
 
-def build_context(
-    hits: Sequence[Hit], max_chars: int = MAX_CONTEXT_CHARS
-) -> tuple[str, int]:
+def build_context(hits: Sequence[Hit], max_chars: int = MAX_CONTEXT_CHARS) -> tuple[str, int]:
     """把命中片段拼成带编号的上下文，返回 (文本, 实际用了几块)。
 
     编号从 1 开始且连续：中途 break 掉后面的块，不会留空号。

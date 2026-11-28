@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     summary_service = build_summary_service(settings)
     app.state.summary_service = summary_service
-    
+
     answer_service = build_answer_service(settings)
     app.state.answer_service = answer_service
 

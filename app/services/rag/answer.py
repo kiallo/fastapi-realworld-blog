@@ -13,7 +13,7 @@ import asyncio
 import json
 from dataclasses import dataclass, field
 from math import isfinite
-from typing import AsyncIterator, Optional, cast
+from typing import Any, AsyncIterator, Optional, cast
 
 from fastapi import HTTPException, Request
 from loguru import logger
@@ -22,6 +22,7 @@ from openai import (
     APIStatusError,
     APITimeoutError,
     AsyncOpenAI,
+    AsyncStream,
     RateLimitError,
 )
 
@@ -47,7 +48,7 @@ class AnswerResult:
     citations: list[int]
     confidence: float
     refused: bool
-    reason: str = ""          # no_hit | low_score | low_confidence | ""
+    reason: str = ""  # no_hit | low_score | low_confidence | ""
     sources: list[Hit] = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
@@ -192,9 +193,7 @@ class AnswerService:
             {"index": i, "slug": h.slug, "title": h.title, "heading": h.heading}
             for i, h in enumerate(hits[:used], start=1)
         ]
-        yield "citations", json.dumps(
-            {"sources": sources, "refused": False}, ensure_ascii=False
-        )
+        yield "citations", json.dumps({"sources": sources, "refused": False}, ensure_ascii=False)
 
         try:
             stream = await self._client.chat.completions.create(
@@ -203,7 +202,7 @@ class AnswerService:
                 temperature=0,
                 stream=True,
             )
-            async for chunk in stream:
+            async for chunk in cast("AsyncStream[Any]", stream):
                 if not chunk.choices:
                     continue
                 delta = chunk.choices[0].delta.content
@@ -275,10 +274,7 @@ class AnswerService:
 
     def _cost(self, input_tokens: int, output_tokens: int) -> float:
         """元。单价配 0 时返回 0.0——宁可报 0，也不要报一个用假单价算出来的金额。"""
-        return (
-            input_tokens / 1_000_000 * self._cost_in
-            + output_tokens / 1_000_000 * self._cost_out
-        )
+        return input_tokens / 1_000_000 * self._cost_in + output_tokens / 1_000_000 * self._cost_out
 
 
 def build_answer_service(settings: AppSettings) -> Optional[AnswerService]:

@@ -4,21 +4,27 @@
 """
 
 import asyncio
-from functools import partial
 from dataclasses import dataclass
+from functools import partial
 from typing import Optional
 
 import numpy as np
 
-from app.services.rag.chunking import tokenize
+from app.services.rag.chunking import to_embed_text, tokenize
 from app.services.rag.embedding import embed_query
 from app.services.rag.rerank import rerank_scores
 
 RRF_K = 60  # RRF 平滑常数
 RECALL_N = 30  # 每路召回条数
+
 # 两路权重：向量负责语义，关键词只做"精确词"补位。
 # 相等权重时，关键词的分词噪声（怎么/防/透）会把无关文章顶上来。
 WEIGHTS = {"vector": 1.0, "keyword": 0.6}
+
+# 喂给交叉编码器的字符上限。它的输入窗口只有 512 token，
+# 中文 400+ 字会被截掉尾部；截到 280 字能保证关键句落在前面。
+# 280 是本机 51 题扫出来的，换语料要重测（200 / 280 / 320）。
+RERANK_MAX_CHARS = 280
 
 _CHUNK_CACHE: Optional[list[dict]] = None
 
@@ -27,6 +33,22 @@ def reset_cache() -> None:
     """重建索引后调用（或直接重启服务）。"""
     global _CHUNK_CACHE
     _CHUNK_CACHE = None
+
+
+def rerank_text(chunk: dict) -> str:
+    """喂给交叉编码器的文本：剥掉代码块，再限长。
+
+    ⚠️ 不能直接传 content。本机 51 题实测（同一套候选，只换输入文本）：
+        原始 content     → MRR 0.636（比不重排的 0.684 还差）
+        to_embed_text    → MRR 0.690
+        清洗 + 截 280 字 → MRR 0.715、Recall@5 0.863
+
+    原因两条：
+    1. content 里有代码围栏、表格符号、`>>>`，交叉编码器会当正文读，稀释语义；
+    2. 它的问题-文档对只有 512 token 的窗口，中文 400+ 字会被截掉尾部。
+    """
+    text = to_embed_text(chunk["title"], chunk["heading"], chunk["content"])
+    return text[:RERANK_MAX_CHARS]
 
 
 @dataclass
@@ -119,13 +141,14 @@ class Retriever:
                 continue
             ranked.append((cid, sc))
             seen_slugs.add(c["slug"])
-            if len(ranked) >= recall_k:      # ★ 原先是 top_k，现在留够候选给重排
+            if len(ranked) >= recall_k:  # ★ 原先是 top_k，现在留够候选给重排
                 break
 
         # ★ 新增：交叉编码器重排。只改顺序，不改集合。
         if rerank and len(ranked) > 1:
             ids = [cid for cid, _ in ranked]
-            docs = [chunks[cid]["content"] for cid in ids]
+            # ★ 喂 rerank_text() 而不是 content：剥代码 + 限长，理由见函数 docstring。
+            docs = [rerank_text(chunks[cid]) for cid in ids]
             # rerank_scores 是同步阻塞的（ONNX 前向），必须丢线程池，
             # 否则这 300~600 ms 里整个事件循环停摆，别的请求全排队。
             rerank_result: list[float] = await asyncio.to_thread(

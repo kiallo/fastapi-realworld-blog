@@ -1,6 +1,7 @@
-from typing import Optional, cast
+from typing import AsyncIterator, Optional, cast
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.dependencies.database import get_connection_from_pool
@@ -86,4 +87,46 @@ async def rag_answer(
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
         cost_yuan=result.cost_yuan,
+    )
+
+
+@router.post("/answer/stream", name="rag:answer_stream")
+async def rag_answer_stream(
+    payload: AnswerIn,
+    request: Request,
+    conn=Depends(get_connection_from_pool),
+) -> StreamingResponse:
+    """问答（SSE）：先发来源列表，再逐字发正文，最后 done。
+
+    事件格式（标准 SSE，前端用 fetch + ReadableStream 读）：
+        event: citations
+        data: {"sources": [...], "refused": false}
+
+        event: delta
+        data: {"text": "JWT"}
+
+        event: done
+        data: {"refused": false}
+    """
+    settings = cast(AppSettings, request.app.state.settings)
+    service = get_answer_service(request)
+    use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
+
+    # 检索先做完：连接要尽快归还连接池，不能让它横跨整个流。
+    hits = await Retriever(conn).search(payload.q, payload.top_k, rerank=use_rerank)
+    min_score = settings.rag_rerank_min_score if use_rerank else 0.0
+
+    async def event_stream() -> AsyncIterator[str]:
+        async for event, data in service.answer_stream(payload.q, hits, min_score=min_score):
+            yield f"event: {event}\ndata: {data}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            # nginx 默认会缓冲响应；不写这一行，用户要等到最后才看到字
+            "X-Accel-Buffering": "no",
+        },
     )

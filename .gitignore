@@ -19,3 +19,4 @@ htmlcov/
 logs/
 realworld-before-seed.dump
 scripts/load/results/*.json
+eval_*.json

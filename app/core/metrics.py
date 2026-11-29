@@ -94,3 +94,28 @@ SUMMARY_TASK_RETRIES = Counter(
     "summary_task_retries_total",
     "摘要任务重试次数",
 )
+
+# ---------------------------------------------------------------- ⑦ RAG 链路
+# 三个阶段差两个数量级，必须分开：混在一起时 P95 永远由 generate 决定，
+# retrieve 从 10ms 退化到 30ms 这种事故会被完全盖住。
+RAG_SEARCH_DURATION = Histogram(
+    "rag_search_duration_seconds",
+    "RAG 链路各阶段耗时（秒）",
+    labelnames=("stage",),  # retrieve | rerank | generate，只有 3 个取值
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0),
+)
+
+# reason 只有 no_hit / low_score / low_confidence 三个取值。
+# 不要加 query 标签：无限基数会把 Prometheus 打爆。
+RAG_REFUSED_TOTAL = Counter(
+    "rag_refused_total",
+    "RAG 拒答次数",
+    labelnames=("reason",),
+)
+
+# direction 只有 input / output。
+RAG_ANSWER_TOKENS_TOTAL = Counter(
+    "rag_answer_tokens_total",
+    "生成消耗的 token 数",
+    labelnames=("direction",),
+)

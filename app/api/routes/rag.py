@@ -1,7 +1,12 @@
-from fastapi import APIRouter, Depends
+from typing import AsyncIterator, Optional, cast
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.dependencies.database import get_connection_from_pool
+from app.core.settings.app import AppSettings
+from app.services.rag.answer import get_answer_service
 from app.services.rag.retriever import Retriever
 
 router = APIRouter()
@@ -10,6 +15,8 @@ router = APIRouter()
 class SearchIn(BaseModel):
     q: str = Field(..., min_length=1, max_length=200)
     top_k: int = Field(5, ge=1, le=20)
+    # None = 跟 rag_rerank_enabled 配置走
+    rerank: Optional[bool] = None
 
 
 class HitOut(BaseModel):
@@ -23,7 +30,103 @@ class HitOut(BaseModel):
 
 
 @router.post("/search", response_model=list[HitOut], name="rag:search")
-async def rag_search(payload: SearchIn, conn=Depends(get_connection_from_pool)):
+async def rag_search(
+    payload: SearchIn,
+    request: Request,
+    conn=Depends(get_connection_from_pool),
+):
     """混合检索：返回最相关的若干片段（公开接口）。"""
-    hits = await Retriever(conn).search(payload.q, payload.top_k)
+    settings = cast(AppSettings, request.app.state.settings)
+    use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
+    hits = await Retriever(conn).search(payload.q, payload.top_k, rerank=use_rerank)
     return [HitOut(**h.__dict__) for h in hits]
+
+
+class AnswerIn(BaseModel):
+    q: str = Field(..., min_length=1, max_length=200)
+    top_k: int = Field(5, ge=1, le=10)
+    # None = 跟 rag_rerank_enabled 配置走；显式传 false 可以强制关掉，方便对比
+    rerank: Optional[bool] = None
+
+
+class AnswerOut(BaseModel):
+    answer: str
+    citations: list[int]
+    confidence: float
+    refused: bool
+    reason: str
+    sources: list[HitOut]
+    input_tokens: int
+    output_tokens: int
+    cost_yuan: float
+
+
+@router.post("/answer", response_model=AnswerOut, name="rag:answer")
+async def rag_answer(
+    payload: AnswerIn,
+    request: Request,
+    conn=Depends(get_connection_from_pool),
+) -> AnswerOut:
+    """问答：检索 → 重排 → 生成 → 引用校验 → 拒答（同步 JSON）。"""
+    settings = cast(AppSettings, request.app.state.settings)
+    service = get_answer_service(request)
+    use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
+
+    hits = await Retriever(conn).search(payload.q, payload.top_k, rerank=use_rerank)
+    # 阈值只在重排开时有意义：关掉重排时 score 是 RRF 分（0.01 量级）
+    min_score = settings.rag_rerank_min_score if use_rerank else 0.0
+
+    result = await service.answer(payload.q, hits, min_score=min_score)
+    return AnswerOut(
+        answer=result.answer,
+        citations=result.citations,
+        confidence=result.confidence,
+        refused=result.refused,
+        reason=result.reason,
+        sources=[HitOut(**h.__dict__) for h in result.sources],
+        input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens,
+        cost_yuan=result.cost_yuan,
+    )
+
+
+@router.post("/answer/stream", name="rag:answer_stream")
+async def rag_answer_stream(
+    payload: AnswerIn,
+    request: Request,
+    conn=Depends(get_connection_from_pool),
+) -> StreamingResponse:
+    """问答（SSE）：先发来源列表，再逐字发正文，最后 done。
+
+    事件格式（标准 SSE，前端用 fetch + ReadableStream 读）：
+        event: citations
+        data: {"sources": [...], "refused": false}
+
+        event: delta
+        data: {"text": "JWT"}
+
+        event: done
+        data: {"refused": false}
+    """
+    settings = cast(AppSettings, request.app.state.settings)
+    service = get_answer_service(request)
+    use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
+
+    # 检索先做完：连接要尽快归还连接池，不能让它横跨整个流。
+    hits = await Retriever(conn).search(payload.q, payload.top_k, rerank=use_rerank)
+    min_score = settings.rag_rerank_min_score if use_rerank else 0.0
+
+    async def event_stream() -> AsyncIterator[str]:
+        async for event, data in service.answer_stream(payload.q, hits, min_score=min_score):
+            yield f"event: {event}\ndata: {data}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            # nginx 默认会缓冲响应；不写这一行，用户要等到最后才看到字
+            "X-Accel-Buffering": "no",
+        },
+    )

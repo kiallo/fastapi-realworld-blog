@@ -3,16 +3,15 @@
 千级块直接在内存里算余弦；关键词走 PostgreSQL 的 tsvector。
 """
 
-import time
-
-from app.core.metrics import RAG_SEARCH_DURATION
 import asyncio
+import time
 from dataclasses import dataclass
 from functools import partial
 from typing import Optional
 
 import numpy as np
 
+from app.core.metrics import RAG_SEARCH_DURATION
 from app.services.rag.chunking import to_embed_text, tokenize
 from app.services.rag.embedding import embed_query
 from app.services.rag.rerank import rerank_scores
@@ -158,9 +157,7 @@ class Retriever:
             rerank_result: list[float] = await asyncio.to_thread(
                 partial(rerank_scores, query, docs)
             )
-            RAG_SEARCH_DURATION.labels(stage="rerank").observe(
-                time.perf_counter() - rerank_started
-            )
+            RAG_SEARCH_DURATION.labels(stage="rerank").observe(time.perf_counter() - rerank_started)
             ranked = sorted(zip(ids, rerank_result), key=lambda kv: -kv[1])
         ranked = ranked[:top_k]
         out: list[Hit] = []

@@ -11,9 +11,9 @@
 
 import asyncio
 import json
+import time
 from dataclasses import dataclass, field
 from math import isfinite
-import time
 from typing import Any, AsyncIterator, Optional, cast
 
 from fastapi import HTTPException, Request
@@ -278,10 +278,8 @@ class AnswerService:
         except APIConnectionError as exc:
             raise AnswerError("LLM 连接失败") from exc
 
-        RAG_SEARCH_DURATION.labels(stage="generate").observe(
-            time.perf_counter() - started
-        )
-        
+        RAG_SEARCH_DURATION.labels(stage="generate").observe(time.perf_counter() - started)
+
         usage = response.usage
         return (
             response.choices[0].message.content or "",

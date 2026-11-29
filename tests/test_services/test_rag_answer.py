@@ -80,7 +80,7 @@ def make_service(client: FakeClient, *, max_chars: int = 4000) -> AnswerService:
 
 def test_sigmoid_is_monotonic_and_bounded():
     assert sigmoid(0) == pytest.approx(0.5)
-    assert sigmoid(-1000) < 1e-6      # 走 else 分支，不溢出
+    assert sigmoid(-1000) < 1e-6  # 走 else 分支，不溢出
     assert sigmoid(1000) > 0.999
     assert sigmoid(-1) < sigmoid(1)
 
@@ -116,7 +116,7 @@ async def test_no_hit_refuses_without_calling_llm():
     assert result.refused is True
     assert result.reason == "no_hit"
     assert result.answer == REFUSAL_TEXT
-    assert client.calls == 0          # 关键：没花钱
+    assert client.calls == 0  # 关键：没花钱
 
 
 async def test_low_score_refuses_without_calling_llm():
@@ -143,9 +143,9 @@ async def test_answer_keeps_only_valid_citations():
     client = FakeClient('{"answer": "见资料（[1]）", "citations": [1, 7, "1"], "confidence": 0.88}')
     result = await make_service(client).answer("q", [make_hit(1), make_hit(2)])
     assert result.refused is False
-    assert result.citations == [1]     # 7 越界被丢，重复的 1 去重
+    assert result.citations == [1]  # 7 越界被丢，重复的 1 去重
     assert result.input_tokens == 100
-    assert result.cost_yuan == 0.0     # 单价填 0，成本必须报 0 而不是假数
+    assert result.cost_yuan == 0.0  # 单价填 0，成本必须报 0 而不是假数
 
 
 async def test_citations_bounded_by_context_not_by_hits():

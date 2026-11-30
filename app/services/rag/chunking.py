@@ -47,15 +47,8 @@ def split_markdown(text: str) -> list[tuple[str, str]]:
     """
     parts: list[tuple[str, str]] = []
     heading = ""
-    sub = ""
     buf: list[str] = []
     in_fence = False
-
-    def current_heading() -> str:
-        """块级标题 + 最近的小节名。两者都有时用 ` · ` 连起来。"""
-        if heading and sub:
-            return f"{heading} · {sub}"
-        return heading or sub
 
     for line in text.splitlines():
         stripped = line.lstrip()
@@ -66,22 +59,15 @@ def split_markdown(text: str) -> list[tuple[str, str]]:
 
         if not in_fence and line.startswith("## "):
             if "".join(buf).strip():
-                parts.append((current_heading(), "\n".join(buf).strip()))
+                parts.append((heading, "\n".join(buf).strip()))
             heading = line[3:].strip()
-            sub = ""
             buf = []
-            continue
-
-        if not in_fence and line.startswith("### "):
-            # `###` 不切块，只更新"当前小节名"；块仍然按 `##` 切。
-            sub = line[4:].strip()
-            buf.append(line)
             continue
 
         buf.append(line)
 
     if "".join(buf).strip():
-        parts.append((current_heading(), "\n".join(buf).strip()))
+        parts.append((heading, "\n".join(buf).strip()))
     return parts
 
 

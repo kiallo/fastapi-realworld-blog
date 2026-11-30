@@ -12,6 +12,13 @@ import jieba  # type: ignore[import-untyped]
 MAX_CHARS = 400  # 单块上限：超过就按段落再切
 MIN_CHARS = 30  # 太短的块（只有标题或一句话）丢掉，避免噪声
 
+# 这些开头的块是"操作步骤"，不是知识，入库只会污染检索。
+# 加新规则就往这里加，别在循环里写 if。
+SKIP_PREFIXES = (
+    "> ✋ **提交 Git",
+    "> ✋ **步骤",
+)
+
 STOPWORDS = set(
     "的 了 是 在 我 有 和 就 不 人 都 一 一个 上 也 很 到 说 要 去 你 会 着 没有 看 好 这 那 "
     "怎么 怎样 如何 为什么 为何 什么 哪些 哪个 是否 可以 需要 应该 以及 或者 还是 "
@@ -106,6 +113,8 @@ def chunk_article(*, article_id: int, slug: str, title: str, author: str, body: 
         for piece in _split_long(content):
             piece = piece.strip()
             if len(piece) < MIN_CHARS:
+                continue
+            if piece.startswith(SKIP_PREFIXES):
                 continue
             chunks.append(
                 {

@@ -77,9 +77,9 @@ def test_search_calls_build_rerank_docs():
     from app.services.rag import retriever
 
     src = inspect.getsource(retriever.Retriever.search)
-    assert "build_rerank_docs(chunks, ids)" in src, (
-        "search() 没走 build_rerank_docs，重排输入可能又变回原始 content 了"
-    )
-    assert 'chunks[cid]["content"]' not in src, (
-        "search() 里又直接取原始 content 了，MRR 会掉回 0.636"
-    )
+    assert (
+        "build_rerank_docs(chunks, ids)" in src
+    ), "search() 没走 build_rerank_docs，重排输入可能又变回原始 content 了"
+    assert (
+        'chunks[cid]["content"]' not in src
+    ), "search() 里又直接取原始 content 了，MRR 会掉回 0.636"

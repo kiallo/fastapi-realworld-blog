@@ -63,3 +63,23 @@ def test_rerank_docs_follow_id_order():
     docs = build_rerank_docs(chunks, [2, 1])
     assert docs[0].startswith("二")
     assert docs[1].startswith("一")
+
+
+def test_search_calls_build_rerank_docs():
+    """守卫：search() 必须通过 build_rerank_docs 构造 docs。
+
+    前两条只能证明"函数是对的"，证明不了"search 真的调了它"。
+    2026-11-29 实际踩过：把 search 里那行改回 `[chunks[cid]["content"] ...]`，
+    前两条依然全绿，等于没测。
+    """
+    import inspect
+
+    from app.services.rag import retriever
+
+    src = inspect.getsource(retriever.Retriever.search)
+    assert "build_rerank_docs(chunks, ids)" in src, (
+        "search() 没走 build_rerank_docs，重排输入可能又变回原始 content 了"
+    )
+    assert 'chunks[cid]["content"]' not in src, (
+        "search() 里又直接取原始 content 了，MRR 会掉回 0.636"
+    )

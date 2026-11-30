@@ -53,6 +53,16 @@ def rerank_text(chunk: dict) -> str:
     return text[:RERANK_MAX_CHARS]
 
 
+def build_rerank_docs(chunks: dict[int, dict], ids: list[int]) -> list[str]:
+    """按 id 顺序构造喂给重排的文本。
+
+    ⚠️ 这是唯一入口。search() 里不要再写 `[chunks[cid]["content"] for cid in ids]`——
+    那样做会让 MRR 从 0.715 掉回 0.636，而且不报错（2026-11-28 真实发生过一次，
+    被 417580d 覆盖，两天后才发现）。
+    """
+    return [rerank_text(chunks[cid]) for cid in ids]
+
+
 @dataclass
 class Hit:
     chunk_id: int
@@ -153,7 +163,7 @@ class Retriever:
         if rerank and len(ranked) > 1:
             rerank_started = time.perf_counter()
             ids = [cid for cid, _ in ranked]
-            docs = [chunks[cid]["content"] for cid in ids]
+            docs = build_rerank_docs(chunks, ids)
             rerank_result: list[float] = await asyncio.to_thread(
                 partial(rerank_scores, query, docs)
             )

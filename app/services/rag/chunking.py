@@ -9,7 +9,9 @@ from typing import Iterable
 
 import jieba  # type: ignore[import-untyped]
 
-MAX_CHARS = 400  # 单块上限：超过就按段落再切
+# 单块上限。400 是 bge-small（512 token）时代的值；换成 8192 token 的模型后
+# 放宽到 600——但不能更大，因为重排模型还是 512 token（只看前 280 字）。
+MAX_CHARS = 600
 MIN_CHARS = 30  # 太短的块（只有标题或一句话）丢掉，避免噪声
 
 # 这些开头的块是"操作步骤"，不是知识，入库只会污染检索。
@@ -71,18 +73,56 @@ def split_markdown(text: str) -> list[tuple[str, str]]:
     return parts
 
 
+_SENT_END = re.compile(r"(?<=[。！？；.!?;])")
+
+
+def _split_sentences(text: str) -> list[str]:
+    """把超长段落按句末标点切开，每片尽量不超过 MAX_CHARS。
+
+    切不动的（一整段无标点的代码）落到 while 里硬切，
+    但硬切是把整串切完，不会丢尾巴。
+    """
+    pieces: list[str] = []
+    buf = ""
+    for sent in _SENT_END.split(text):
+        if not sent:
+            continue
+        if len(buf) + len(sent) <= MAX_CHARS:
+            buf += sent
+            continue
+        if buf:
+            pieces.append(buf)
+        while len(sent) > MAX_CHARS:
+            pieces.append(sent[:MAX_CHARS])
+            sent = sent[MAX_CHARS:]
+        buf = sent
+    if buf:
+        pieces.append(buf)
+    return pieces
+
+
 def _split_long(content: str) -> list[str]:
-    """超长段落按空行二次切，仍超长就硬切（兜底）。"""
+    """超长内容按空行切；单段仍超长就按句子切；实在切不动才硬切。
+
+    ⚠️ 老版本最后一行是 `para[:MAX_CHARS]`，只取前 400 字、**剩下的直接丢掉**——
+    本机实测 678 块（15%）的结尾是被截断的代码，丢掉的字找回不来。
+    现在每一片都必须进 out。
+    """
     if len(content) <= MAX_CHARS:
         return [content]
-    out, buf = [], ""
+    out: list[str] = []
+    buf = ""
     for para in content.split("\n\n"):
         if len(buf) + len(para) <= MAX_CHARS:
             buf = f"{buf}\n\n{para}" if buf else para
+            continue
+        if buf:
+            out.append(buf)
+            buf = ""
+        if len(para) <= MAX_CHARS:
+            buf = para
         else:
-            if buf:
-                out.append(buf)
-            buf = para if len(para) <= MAX_CHARS else para[:MAX_CHARS]
+            out.extend(_split_sentences(para))
     if buf:
         out.append(buf)
     return out

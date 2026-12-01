@@ -9,7 +9,9 @@ from typing import Iterable
 
 import jieba  # type: ignore[import-untyped]
 
-MAX_CHARS = 400  # 单块上限：超过就按段落再切
+# 单块上限。400 是 bge-small（512 token）时代的值；换成 8192 token 的模型后
+# 放宽到 600——但不能更大，因为重排模型还是 512 token（只看前 280 字）。
+MAX_CHARS = 600
 MIN_CHARS = 30  # 太短的块（只有标题或一句话）丢掉，避免噪声
 
 # 这些开头的块是"操作步骤"，不是知识，入库只会污染检索。

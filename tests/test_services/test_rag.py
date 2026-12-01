@@ -1,4 +1,5 @@
-from app.services.rag.chunking import chunk_article, split_markdown
+from app.services.rag.chunking import MAX_CHARS, _split_long, chunk_article, split_markdown
+from app.services.rag.embedding import MODEL_NAME, QUERY_PREFIX
 from app.services.rag.retriever import RERANK_MAX_CHARS, RRF_K, build_rerank_docs
 
 
@@ -83,3 +84,44 @@ def test_search_calls_build_rerank_docs():
     assert (
         'chunks[cid]["content"]' not in src
     ), "search() 里又直接取原始 content 了，MRR 会掉回 0.636"
+
+
+def test_split_long_never_drops_content():
+    """长内容切成几片都行，但拼回去必须等于原文。
+
+    这条守的是 2026-11-30 修的 bug：老版本 `para[:MAX_CHARS]` 只取前 400 字，
+    后面全部丢掉，本机 678 块（15%）的结尾是被截断的。
+    """
+    text = "正" * (MAX_CHARS * 2 + 37)
+    pieces = _split_long(text)
+
+    assert len(pieces) > 1, "超过两倍上限还不切，说明 return [content] 提前返回了"
+    assert "".join(pieces) == text, "内容被丢了"
+    assert all(len(p) <= MAX_CHARS for p in pieces), "有片段超上限"
+
+
+def test_split_long_prefers_sentence_boundary():
+    """有标点时按句子切，不要切在句子中间。"""
+    text = "这是一个完整的句子。" * 80  # 每条 10 字，共 800 字
+    pieces = _split_long(text)
+
+    assert "".join(pieces) == text
+    assert all(p.endswith("。") for p in pieces), "有片段没在句号处收尾"
+
+
+# 各向量模型的维度契约。换模型时这张表要先改。
+MODEL_DIMS = {
+    "BAAI/bge-small-zh-v1.5": 512,
+    "jinaai/jina-embeddings-v2-base-zh": 768,
+}
+
+
+def test_embedding_model_contract():
+    """模型必须在维度表里；jina 版不需要查询前缀。
+
+    ⚠️ 故意不调用 embed_query：那会加载 0.64 GB 模型，CI 里等于每次重新下载。
+    真实维度用 `psql` 查 `array_length(embedding,1)` 验，见教案 1.3。
+    """
+    assert MODEL_NAME in MODEL_DIMS, f"{MODEL_NAME} 不在维度表里，先补上再改索引"
+    assert MODEL_DIMS[MODEL_NAME] == 768
+    assert QUERY_PREFIX == "", "jina-v2 不需要查询前缀，带着会拉低相似度"

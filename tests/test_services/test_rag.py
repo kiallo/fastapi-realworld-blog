@@ -1,6 +1,7 @@
 from app.services.rag.chunking import MAX_CHARS, _split_long, chunk_article, split_markdown
 from app.services.rag.embedding import MODEL_NAME, QUERY_PREFIX
-from app.services.rag.retriever import RERANK_MAX_CHARS, RRF_K, build_rerank_docs
+from app.services.rag.rerank import DEFAULT_MODEL
+from app.services.rag.retriever import RERANK_MAX_CHARS, RRF_K, build_rerank_docs, rerank_text
 
 
 def test_split_by_heading():
@@ -125,3 +126,36 @@ def test_embedding_model_contract():
     assert MODEL_NAME in MODEL_DIMS, f"{MODEL_NAME} 不在维度表里，先补上再改索引"
     assert MODEL_DIMS[MODEL_NAME] == 768
     assert QUERY_PREFIX == "", "jina-v2 不需要查询前缀，带着会拉低相似度"
+
+
+def test_rerank_text_truncates_and_strips_fences():
+    """重排输入：标题在最前、代码围栏剥掉、长度不超上限。
+
+    这条守的是 33 课那三个数（原始 content 0.636 / to_embed_text 0.690 /
+    清洗截断 0.715）背后的动作。谁把 to_embed_text 换回 content，
+    MRR 会掉回 0.636 而且不报错。
+    """
+    chunk = {
+        "title": "缓存",
+        "heading": "穿透",
+        "content": "```python\nprint(1)\n```\n" + "正文说明" * 200,
+    }
+    text = rerank_text(chunk)
+
+    assert text.startswith("缓存 穿透"), "标题和小节名必须排最前，它是唯一的位置信号"
+    assert "```" not in text, "代码围栏没剥掉，交叉编码器会把符号当正文读"
+    assert len(text) <= RERANK_MAX_CHARS, f"超了上限：{len(text)} > {RERANK_MAX_CHARS}"
+
+
+# 重排模型 → 实测可见字数（scripts/rerank_window_probe.py 量的，字符口径）。
+# 换模型或换填充文本都要重测再填：上限设到模型看不见的地方 = 静默截断 = 白喂。
+RERANK_CHAR_CAPACITY = {
+    "BAAI/bge-reranker-base": 780,
+}
+
+
+def test_rerank_limit_within_model_capacity():
+    """喂给重排的字数，不能超过模型实际能看的字数。"""
+    assert DEFAULT_MODEL in RERANK_CHAR_CAPACITY, f"{DEFAULT_MODEL} 没登记可见字数，先跑探针"
+    cap = RERANK_CHAR_CAPACITY[DEFAULT_MODEL]
+    assert RERANK_MAX_CHARS <= cap, f"上限 {RERANK_MAX_CHARS} 超过模型可见的 {cap} 字，等于白喂"

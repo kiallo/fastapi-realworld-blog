@@ -15,6 +15,11 @@ from fastembed.rerank.cross_encoder import TextCrossEncoder
 
 # 1.04 GB（实测 size_in_GB）。想省一半体积、中文更强，换成：
 #   "BAAI/bge-reranker-v2-m3-int8"（0.57 GB，多语言）
+#
+# ⚠️ 35 课实测过 v2-m3-int8（51 题，块 600 + jina 768）：
+#     280 字档 Recall@5 0.902（+1 题）/ MRR 0.624（−0.018）/ 慢 24%
+#     600 字档 MRR 0.564，掉得更多——窗口大不等于排得准
+# 按"涨 ≥ 2 题才算"的判据不采用。别再重复试这一遍。
 DEFAULT_MODEL = "BAAI/bge-reranker-base"
 
 BATCH_SIZE = 32

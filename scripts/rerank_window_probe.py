@@ -31,21 +31,31 @@ def score_at(k: int, model: str) -> float:
     return rerank_scores(QUERY, [doc], model_name=model)[0]
 
 
-def main(model: str) -> None:
-    print(f"模型 {model}")
+def main(model: str, max_chars: int) -> None:
+    print(f"模型 {model}（最多喂到 {max_chars} 字）")
     lo, hi = 0, 256
-    while hi <= 65536 and score_at(hi, model) > FLOOR:
-        lo, hi = hi, hi * 2
-    while hi - lo > 8:
-        mid = (lo + hi) // 2
-        if score_at(mid, model) > FLOOR:
-            lo = mid
-        else:
-            hi = mid
+    try:
+        while hi <= max_chars and score_at(hi, model) > FLOOR:
+            lo, hi = hi, hi * 2
+        if hi > max_chars:
+            print(f"最多喂到 {lo} 字，答案还在窗口里：窗口远大于这个数，没探到边界")
+            return
+        while hi - lo > 8:
+            mid = (lo + hi) // 2
+            if score_at(mid, model) > FLOOR:
+                lo = mid
+            else:
+                hi = mid
+    except Exception as exc:  # onnxruntime 的异常直接继承 Exception，不是 RuntimeError
+        print(f"喂到 {hi} 字时分配内存失败：{exc}")
+        print("→ 机器内存不够跑这么长的输入，加 --max-chars 2048 再跑")
+        return
     print(f"可见上限约 {lo} 字：{lo} 字时答案还在窗口里，{hi} 字就看不见了")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=DEFAULT_MODEL)
-    main(ap.parse_args().model)
+    ap.add_argument("--max-chars", type=int, default=16384, help="喂到多少字就不再往上翻")
+    args = ap.parse_args()
+    main(args.model, args.max_chars)

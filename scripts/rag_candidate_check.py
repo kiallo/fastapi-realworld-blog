@@ -19,7 +19,12 @@ import asyncpg
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import get_app_settings  # noqa: E402
-from app.services.rag.retriever import RECALL_N, Retriever  # noqa: E402
+from app.services.rag.retriever import (
+    CHUNKS_PER_ARTICLE,
+    RECALL_CHUNKS,
+    RERANK_ARTICLES,
+    Retriever,
+)
 
 QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
 
@@ -34,20 +39,23 @@ async def main() -> None:
         dsn=str(get_app_settings().database_url), min_size=1, max_size=2
     )
     counts: list[int] = []
+    docs: list[int] = []
     try:
         async with pool.acquire() as conn:
             retriever = Retriever(conn)
             for item in questions:
-                hits = await retriever.search(item["q"], top_k=RECALL_N, rerank=False)
-                counts.append(len(hits))
+                hits = await retriever.search(
+                    item["q"], top_k=RERANK_ARTICLES, rerank=False
+                )
+                counts.append(len({h.slug for h in hits}))
+                docs.append(len(hits))
     finally:
         await pool.close()
 
     counts.sort()
-    print(f"RECALL_N = {RECALL_N}")
-    print(f"每题实际进重排的篇数：最少 {counts[0]} | 中位 {statistics.median(counts)} | 最多 {counts[-1]}")
-    print(f"平均 {statistics.mean(counts):.1f} 篇")
-
+    print(f"RECALL_CHUNKS={RECALL_CHUNKS} RERANK_ARTICLES={RERANK_ARTICLES} 每篇{CHUNKS_PER_ARTICLE}块")
+    print(f"每题进重排：最少 {counts[0]} 篇 | 中位 {statistics.median(counts)} | 最多 {counts[-1]} 篇")
+    print(f"平均 {statistics.mean(counts):.1f} 篇 / {statistics.mean(docs):.1f} 条")
 
 if __name__ == "__main__":
     asyncio.run(main()) 

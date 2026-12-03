@@ -60,6 +60,34 @@ def reset_cache() -> None:
     _CHUNK_CACHE = None
 
 
+def quota_by_slug(
+    ordered: list[tuple[int, float]],
+    chunks: dict[int, dict],
+    articles: int,
+    per_article: int,
+) -> dict[str, list[int]]:
+    """按 slug 配额挑块，返回 {slug: [chunk_id, ...]}，保持 RRF 顺序。
+
+    为什么需要配额：45 篇文章切了 3642 块（平均每篇 81 块），同一篇的块语义相近、
+    会一起挤进 RRF 前排。不设配额时，top30 个块可能只覆盖 3 篇（36 课实测）。
+
+    per_article=1 且 articles>=召回条数时，等价于"每篇只留分数最高的那块"，
+    也就是 35 课的行为——三个默认值合起来必须精确复现旧行为。
+    """
+    buckets: dict[str, list[int]] = {}
+    for cid, _score in ordered:
+        chunk = chunks.get(cid)
+        if chunk is None:
+            continue
+        bucket = buckets.setdefault(chunk["slug"], [])
+        if len(bucket) >= per_article:
+            continue
+        bucket.append(cid)
+        if len(buckets) >= articles and all(len(b) >= per_article for b in buckets.values()):
+            break
+    return {slug: ids[:per_article] for slug, ids in list(buckets.items())[:articles]}
+
+
 def rerank_text(chunk: dict) -> str:
     """喂给交叉编码器的文本：剥掉代码块，再限长。
 

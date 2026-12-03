@@ -17,7 +17,23 @@ from app.services.rag.embedding import embed_query
 from app.services.rag.rerank import rerank_scores
 
 RRF_K = 60  # RRF 平滑常数
-RECALL_N = 30  # 每路召回条数
+
+# ★ 三个数各管一件事，别合并回一个：
+#   RECALL_CHUNKS      —— 每路召回多少个「块」（向量/关键词各捞这么多）
+#   RERANK_ARTICLES    —— 去重后留多少「篇」进重排
+#   CHUNKS_PER_ARTICLE —— 同一篇最多贡献几个块（配额，防一篇刷屏）
+#
+# 默认值 (30, 30, 1) 精确等价于 35 课收口时的行为：30 个块最多覆盖 30 篇，
+# 每篇只留 RRF 最高的那一块，实测平均进重排 6.2 篇。
+# 36 课把 RECALL_CHUNKS 拉到 300 + CHUNKS_PER_ARTICLE 拉到 2 试过三档：
+#   base  @280：Recall@30 0.961→1.000，MRR 0.642→0.604（扛不住 30 个候选）
+#   base  @600：更差，MRR 0.562
+#   v2-m3 @280：Recall@5 0.902（+1 题），MRR 0.631——仍低于基线，且慢 22%
+# 三档都过不了"涨 ≥2 题且 MRR 不降"，所以默认值保持不变。
+# 想再试，先确认重排器吃不吃得下 30 篇（见第 5 部分）。
+RECALL_CHUNKS = 30
+RERANK_ARTICLES = 30
+CHUNKS_PER_ARTICLE = 1
 
 # 两路权重：向量负责语义，关键词只做"精确词"补位。
 # 相等权重时，关键词的分词噪声（怎么/防/透）会把无关文章顶上来。

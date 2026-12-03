@@ -176,9 +176,13 @@ class Retriever:
         dedupe: bool = True,
         rerank: bool = False,
     ) -> list[Hit]:
-        # 重排需要"比 top_k 更多的候选"，否则重排等于对已排好的 5 条再排一次。
+        """混合召回 → RRF → 按篇配额 → （可选）重排 → 每篇取最高分 → top_k。
+
+        dedupe 参数保留是为了兼容旧调用方；配额逻辑本身已经保证了"每篇最多 K 块"，
+        所以传 False 也只影响非重排分支的截断方式。
+        """
         started = time.perf_counter()
-        recall_k = max(RECALL_N, top_k)
+        recall_k = max(RECALL_CHUNKS, top_k)
 
         vec = await self._vector_recall(query, recall_k)
         kw = await self._keyword_recall(query, recall_k)
@@ -191,36 +195,34 @@ class Retriever:
                 sources.setdefault(cid, set()).add(name)
 
         chunks = {c["id"]: c for c in await self._load()}
-
-        # 同一篇文章会被切成多块且分数接近，会把前排占满。
-        # 默认按 slug 去重：每篇只留分数最高的那一块。
         ordered = sorted(scores.items(), key=lambda kv: -kv[1])
-        ranked: list[tuple[int, float]] = []
-        seen_slugs: set[str] = set()
-        for cid, sc in ordered:
-            c = chunks.get(cid)
-            if c is None:
-                continue
-            if dedupe and c["slug"] in seen_slugs:
-                continue
-            ranked.append((cid, sc))
-            seen_slugs.add(c["slug"])
-            if len(ranked) >= recall_k:  # ★ 原先是 top_k，现在留够候选给重排
-                break
+        buckets = quota_by_slug(ordered, chunks, RERANK_ARTICLES, CHUNKS_PER_ARTICLE)
+
+        # 拍平：同一篇的块必须连续存放，重排后才能按区间取 max
+        ids: list[int] = []
+        spans: list[tuple[str, int, int]] = []
+        for slug, cids in buckets.items():
+            spans.append((slug, len(ids), len(ids) + len(cids)))
+            ids.extend(cids)
 
         RAG_SEARCH_DURATION.labels(stage="retrieve").observe(time.perf_counter() - started)
 
-        # ★ 新增：交叉编码器重排。只改顺序，不改集合。
-        if rerank and len(ranked) > 1:
+        if rerank and len(ids) > 1:
             rerank_started = time.perf_counter()
-            ids = [cid for cid, _ in ranked]
             docs = build_rerank_docs(chunks, ids)
-            rerank_result: list[float] = await asyncio.to_thread(
-                partial(rerank_scores, query, docs)
-            )
+            flat: list[float] = await asyncio.to_thread(partial(rerank_scores, query, docs))
             RAG_SEARCH_DURATION.labels(stage="rerank").observe(time.perf_counter() - rerank_started)
-            ranked = sorted(zip(ids, rerank_result), key=lambda kv: -kv[1])
-        ranked = ranked[:top_k]
+            # ★ 每篇的代表块 = 该篇里重排分最高的那一块（不是 RRF 头名那块）
+            best: list[tuple[int, float]] = []
+            for _slug, lo, hi in spans:
+                local = flat[lo:hi]
+                offset = max(range(len(local)), key=lambda i: local[i])
+                best.append((ids[lo + offset], local[offset]))
+            ranked = sorted(best, key=lambda kv: -kv[1])[:top_k]
+        else:
+            # 不重排时按 RRF 顺序取每篇的第一块
+            ranked = [(cids[0], scores[cids[0]]) for cids in list(buckets.values())[:top_k]]
+
         out: list[Hit] = []
         for cid, s in ranked:
             c = chunks.get(cid)

@@ -1,7 +1,13 @@
 from app.services.rag.chunking import MAX_CHARS, _split_long, chunk_article, split_markdown
 from app.services.rag.embedding import MODEL_NAME, QUERY_PREFIX
 from app.services.rag.rerank import DEFAULT_MODEL
-from app.services.rag.retriever import RERANK_MAX_CHARS, RRF_K, build_rerank_docs, rerank_text
+from app.services.rag.retriever import (
+    RERANK_MAX_CHARS,
+    RRF_K,
+    build_rerank_docs,
+    quota_by_slug,
+    rerank_text,
+)
 
 
 def test_split_by_heading():
@@ -159,3 +165,38 @@ def test_rerank_limit_within_model_capacity():
     assert DEFAULT_MODEL in RERANK_CHAR_CAPACITY, f"{DEFAULT_MODEL} 没登记可见字数，先跑探针"
     cap = RERANK_CHAR_CAPACITY[DEFAULT_MODEL]
     assert RERANK_MAX_CHARS <= cap, f"上限 {RERANK_MAX_CHARS} 超过模型可见的 {cap} 字，等于白喂"
+
+
+def _fake_chunks(per_slug: dict[str, int]) -> dict[int, dict]:
+    """造一份 {chunk_id: {"slug": ...}}，块 id 按顺序递增。"""
+    chunks: dict[int, dict] = {}
+    cid = 0
+    for slug, n in per_slug.items():
+        for _ in range(n):
+            chunks[cid] = {"slug": slug}
+            cid += 1
+    return chunks
+
+
+def test_quota_by_slug_respects_both_limits():
+    """篇数上限和每篇块数上限，一个都不能破。"""
+    chunks = _fake_chunks({"a": 5, "b": 5, "c": 5})
+    ordered = [(cid, 0.0) for cid in chunks]
+
+    got = quota_by_slug(ordered, chunks, articles=2, per_article=2)
+
+    assert list(got) == ["a", "b"], "篇数上限没生效"
+    assert all(len(ids) == 2 for ids in got.values()), "每篇块数上限没生效"
+
+
+def test_quota_by_slug_keeps_rrf_order():
+    """同一篇里的块，必须按传进来的 RRF 顺序保留。
+
+    重排后是按区间取 max 的，顺序错一位，分数就会安到别的块头上。
+    """
+    chunks = _fake_chunks({"a": 4})
+    ordered = [(3, 0.9), (1, 0.5), (2, 0.3), (0, 0.1)]
+
+    got = quota_by_slug(ordered, chunks, articles=1, per_article=3)
+
+    assert got["a"] == [3, 1, 2], "没有按 RRF 顺序保留"

@@ -39,6 +39,11 @@ CHUNKS_PER_ARTICLE = 1
 # 相等权重时，关键词的分词噪声（怎么/防/透）会把无关文章顶上来。
 WEIGHTS = {"vector": 1.0, "keyword": 0.6}
 
+# 关键词路总开关。
+# 关掉时连 SQL 都不发（不是把权重设 0——那样仍会查库、仍会跑 jieba）。
+# 默认开，是为了让"加开关"这一步不改变任何指标；要不要关，由第 3 部分的体检决定。
+KEYWORD_ENABLED = True
+
 # 喂给交叉编码器的字符上限。
 #
 # ⚠️ 这里曾写着"窗口只有 512 token，中文 400+ 字会被截掉尾部"——那是推断，没量过。
@@ -185,7 +190,7 @@ class Retriever:
         recall_k = max(RECALL_CHUNKS, top_k)
 
         vec = await self._vector_recall(query, recall_k)
-        kw = await self._keyword_recall(query, recall_k)
+        kw = await self._keyword_recall(query, recall_k) if KEYWORD_ENABLED else []
 
         scores: dict[int, float] = {}
         sources: dict[int, set[str]] = {}

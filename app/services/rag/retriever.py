@@ -35,9 +35,23 @@ RECALL_CHUNKS = 30
 RERANK_ARTICLES = 30
 CHUNKS_PER_ARTICLE = 1
 
-# 两路权重：向量负责语义，关键词只做"精确词"补位。
-# 相等权重时，关键词的分词噪声（怎么/防/透）会把无关文章顶上来。
-WEIGHTS = {"vector": 1.0, "keyword": 0.6}
+# 两路权重。
+#
+# ⚠️ keyword = 0.0 不是"关掉这一路"：`scores[cid] = get(cid, 0.0) + 0.0` 仍会
+# 给它命中的文章建一个 0 分条目，配额不足 30 篇时会被拿来填充，照样送重排。
+# 效果是"只提名、不投票"——候选它照给，排序完全交给交叉编码器。
+#
+# 37 课实测（51 题，jina 768 + 块 600 + base 重排）：
+#   两路 1.0/0.6  → Recall@5 0.882 | Recall@30 0.961 | MRR 0.642
+#   只提名 1.0/0.0 → Recall@5 0.882 | Recall@30 0.961 | MRR 0.668  ← 采用
+#   真关掉        → Recall@5 0.863 | Recall@30 0.941 | MRR 0.648
+# 关键词路的召回是真贡献（关掉掉 1 题），但它的排序意见是净负（MRR 差 0.026）。
+WEIGHTS = {"vector": 1.0, "keyword": 0.0}
+
+# 关键词路总开关。
+# 关掉时连 SQL 都不发（不是把权重设 0——那样仍会查库、仍会跑 jieba）。
+# 默认开，是为了让"加开关"这一步不改变任何指标；要不要关，由第 3 部分的体检决定。
+KEYWORD_ENABLED = True
 
 # 喂给交叉编码器的字符上限。
 #
@@ -185,7 +199,7 @@ class Retriever:
         recall_k = max(RECALL_CHUNKS, top_k)
 
         vec = await self._vector_recall(query, recall_k)
-        kw = await self._keyword_recall(query, recall_k)
+        kw = await self._keyword_recall(query, recall_k) if KEYWORD_ENABLED else []
 
         scores: dict[int, float] = {}
         sources: dict[int, set[str]] = {}

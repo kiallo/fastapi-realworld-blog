@@ -12,6 +12,7 @@
 import asyncio
 import json
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from math import isfinite
 from typing import Any, AsyncIterator, Optional, cast
@@ -35,6 +36,11 @@ from app.core.metrics import (
 from app.core.settings.app import AppSettings
 from app.services.rag.prompt import build_messages
 from app.services.rag.retriever import Hit
+from app.services.rag.rewrite import (
+    MAX_REWRITE_TOKENS,
+    build_rewrite_messages,
+    clean_rewritten,
+)
 from app.services.summary import extract_json
 
 REFUSAL_TEXT = "资料库里没有能回答这个问题的内容。换个问法，或者先补一篇相关的笔记。"
@@ -118,17 +124,53 @@ class AnswerService:
     async def aclose(self) -> None:
         await self._client.close()
 
+    # ------------------------------------------------------------ 指代消解
+
+    async def rewrite(self, question: str, history: Sequence[dict[str, str]]) -> str:
+        """把最后一问改写成独立问题，**只用于检索**，不含任何资料。
+
+        三处硬约束：
+        - 没有历史就不调模型（build_rewrite_messages 返回 None）——单轮成本不变；
+        - 超时 5 秒封顶，比作答的 20 秒短得多：改写的价值在快，慢的改写不如不改；
+        - 任何异常都退回原问题。重写失败让整个问答 500，是最亏的失败方式。
+        """
+        messages = build_rewrite_messages(question, history)
+        if messages is None:
+            return question
+        try:
+            response = await asyncio.wait_for(
+                self._client.chat.completions.create(
+                    model=self._model,
+                    messages=messages,  # type: ignore[arg-type]
+                    temperature=0,
+                    max_tokens=MAX_REWRITE_TOKENS,
+                ),
+                timeout=min(self._timeout, 5.0),
+            )
+        except (asyncio.TimeoutError, APITimeoutError):
+            logger.warning("查询改写超时，退回原问题")
+            return question
+        except (RateLimitError, APIStatusError, APIConnectionError) as exc:
+            logger.warning(f"查询改写失败，退回原问题: {exc}")
+            return question
+        return clean_rewritten(response.choices[0].message.content or "", question)
+
     # ------------------------------------------------------------ 同步
 
     async def answer(
-        self, question: str, hits: list[Hit], *, min_score: float = 0.0
+        self,
+        question: str,
+        hits: list[Hit],
+        *,
+        min_score: float = 0.0,
+        history: Optional[Sequence[dict[str, str]]] = None,
     ) -> AnswerResult:
         refused = self._precheck(hits, min_score)
         if refused is not None:
             return refused
 
         messages, used = build_messages(
-            question, hits, stream=False, max_chars=self._max_context_chars
+            question, hits, stream=False, max_chars=self._max_context_chars, history=history
         )
         raw, tokens_in, tokens_out = await self._complete(messages)
         cost = self._cost(tokens_in, tokens_out)
@@ -177,7 +219,12 @@ class AnswerService:
     # ------------------------------------------------------------ 流式
 
     async def answer_stream(
-        self, question: str, hits: list[Hit], *, min_score: float = 0.0
+        self,
+        question: str,
+        hits: list[Hit],
+        *,
+        min_score: float = 0.0,
+        history: Optional[Sequence[dict[str, str]]] = None,
     ) -> AsyncIterator[tuple[str, str]]:
         """产出 (event, data) 二元组，data 是已序列化的 JSON 字符串。
 
@@ -196,7 +243,7 @@ class AnswerService:
             return
 
         messages, used = build_messages(
-            question, hits, stream=True, max_chars=self._max_context_chars
+            question, hits, stream=True, max_chars=self._max_context_chars, history=history
         )
         # 只发真正进了上下文的块：否则前端会显示一个模型根本没看到的来源
         sources = [

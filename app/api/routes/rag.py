@@ -1,4 +1,4 @@
-from typing import AsyncIterator, Optional, cast
+from typing import AsyncIterator, Literal, Optional, cast
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
@@ -17,6 +17,16 @@ class SearchIn(BaseModel):
     top_k: int = Field(5, ge=1, le=20)
     # None = 跟 rag_rerank_enabled 配置走
     rerank: Optional[bool] = None
+
+
+class ChatTurn(BaseModel):
+    """一轮历史。role 只给两种：user / assistant。
+
+    不接受 system：外来的 system 会盖掉防注入约束（prompt.py 规则 3）。
+    """
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=2000)
 
 
 class HitOut(BaseModel):
@@ -47,6 +57,8 @@ class AnswerIn(BaseModel):
     top_k: int = Field(5, ge=1, le=10)
     # None = 跟 rag_rerank_enabled 配置走；显式传 false 可以强制关掉，方便对比
     rerank: Optional[bool] = None
+    # 之前的轮次，**不含本次问题**。20 条是硬上限，服务端再按字符预算裁一次。
+    history: list[ChatTurn] = Field(default_factory=list, max_length=20)
 
 
 class AnswerOut(BaseModel):
@@ -59,6 +71,7 @@ class AnswerOut(BaseModel):
     input_tokens: int
     output_tokens: int
     cost_yuan: float
+    rewritten_query: str
 
 
 @router.post("/answer", response_model=AnswerOut, name="rag:answer")
@@ -72,11 +85,14 @@ async def rag_answer(
     service = get_answer_service(request)
     use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
 
-    hits = await Retriever(conn).search(payload.q, payload.top_k, rerank=use_rerank)
+    history = [turn.model_dump() for turn in payload.history]
+    # 检索用改写后的 query，生成用原问题 + history：两件事分开，别混（1.3）。
+    query = await service.rewrite(payload.q, history)
+    hits = await Retriever(conn).search(query, payload.top_k, rerank=use_rerank)
     # 阈值只在重排开时有意义：关掉重排时 score 是 RRF 分（0.01 量级）
     min_score = settings.rag_rerank_min_score if use_rerank else 0.0
 
-    result = await service.answer(payload.q, hits, min_score=min_score)
+    result = await service.answer(payload.q, hits, min_score=min_score, history=history)
     return AnswerOut(
         answer=result.answer,
         citations=result.citations,
@@ -87,6 +103,7 @@ async def rag_answer(
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
         cost_yuan=result.cost_yuan,
+        rewritten_query=query,
     )
 
 
@@ -112,12 +129,17 @@ async def rag_answer_stream(
     service = get_answer_service(request)
     use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
 
+    history = [turn.model_dump() for turn in payload.history]
+    query = await service.rewrite(payload.q, history)
+
     # 检索先做完：连接要尽快归还连接池，不能让它横跨整个流。
-    hits = await Retriever(conn).search(payload.q, payload.top_k, rerank=use_rerank)
+    hits = await Retriever(conn).search(query, payload.top_k, rerank=use_rerank)
     min_score = settings.rag_rerank_min_score if use_rerank else 0.0
 
     async def event_stream() -> AsyncIterator[str]:
-        async for event, data in service.answer_stream(payload.q, hits, min_score=min_score):
+        async for event, data in service.answer_stream(
+            payload.q, hits, min_score=min_score, history=history
+        ):
             yield f"event: {event}\ndata: {data}\n\n"
 
     return StreamingResponse(

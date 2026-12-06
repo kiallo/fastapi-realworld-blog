@@ -128,10 +128,10 @@ def get_application() -> FastAPI:
     async def metrics() -> Response:
         return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
-    # ⑤ 挂载路由
+    # ⑥ 挂载路由
     application.include_router(api_router)
 
-    # ⑥ 注册异常处理器
+    # ⑦ 注册异常处理器
     application.add_exception_handler(StarletteHTTPException, http_error_handler)  # type: ignore
     application.add_exception_handler(RequestValidationError, http422_error_handler)  # type: ignore
 

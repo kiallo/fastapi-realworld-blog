@@ -61,7 +61,7 @@ class ArticlesRepository(BaseRepository):
                 await self._tags_repo.link_article_with_tags(article_id=row["id"], tags=list(tags))
 
         # 任何步骤失败 → 自动回滚 → 数据库没有任何变化
-        # ★ 第 59 行：不再用 RETURNING 那行（它没有 author_username），改成事务外重新查
+        # ★ 不用 RETURNING（它没有 author_username），改成事务外重新查
         return await self.get_article_by_slug(slug=slug, requested_user=author)
 
     async def get_article_by_slug(

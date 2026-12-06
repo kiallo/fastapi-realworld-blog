@@ -3,13 +3,7 @@
 为什么是两套：同步接口要 citations/confidence（只能靠 JSON），
 流式接口要逐字渲染（JSON 在闭合前不可渲染）。差别只在输出格式，
 上下文拼装、防注入约束、编号规则三件事完全共用。
-""" """两套提示词 + 上下文拼装。
-
-为什么是两套：同步接口要 citations/confidence（只能靠 JSON），
-流式接口要逐字渲染（JSON 在闭合前不可渲染）。差别只在输出格式，
-上下文拼装、防注入约束、编号规则三件事完全共用。
 """
-
 
 import re
 from collections.abc import Sequence

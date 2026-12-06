@@ -82,7 +82,7 @@ def quota_by_slug(
 ) -> dict[str, list[int]]:
     """按 slug 配额挑块，返回 {slug: [chunk_id, ...]}，保持 RRF 顺序。
 
-    为什么需要配额：45 篇文章切了 3642 块（平均每篇 81 块），同一篇的块语义相近、
+    为什么需要配额：41 篇文章切了 3642 块（平均每篇 89 块），同一篇的块语义相近、
     会一起挤进 RRF 前排。不设配额时，top30 个块可能只覆盖 3 篇（36 课实测）。
 
     per_article=1 且 articles>=召回条数时，等价于"每篇只留分数最高的那块"，
@@ -110,9 +110,7 @@ def rerank_text(chunk: dict) -> str:
         to_embed_text    → MRR 0.690
         清洗 + 截 280 字 → MRR 0.715、Recall@5 0.863
 
-    原因两条：
-    1. content 里有代码围栏、表格符号、`>>>`，交叉编码器会当正文读，稀释语义；
-    2. 它的问题-文档对只有 512 token 的窗口，中文 400+ 字会被截掉尾部。
+    原因一条：content 里有代码围栏、表格符号、`>>>`，交叉编码器会当正文读，稀释语义。
     """
     text = to_embed_text(chunk["title"], chunk["heading"], chunk["content"])
     return text[:RERANK_MAX_CHARS]
@@ -160,7 +158,7 @@ class Retriever:
         if not chunks:
             return []
         q = embed_query(query)
-        mat = np.stack([c["vec"] for c in chunks])  # (N, 512)，已归一化
+        mat = np.stack([c["vec"] for c in chunks])  # (N, 768)，已归一化
         sims = mat @ q  # 点积即余弦
         top = np.argsort(-sims)[:n]
         return [(chunks[i]["id"], float(sims[i])) for i in top]

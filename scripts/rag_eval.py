@@ -1,5 +1,9 @@
 """跑评测集，输出 Recall@k、Recall@30、MRR@10，支持重排前后对比。
 
+按题目的 `type` 字段分层统计：
+  - 没有 type 的是第 40 课之前的老题，记为 legacy —— 只有这一组的数和历史可比；
+  - term / desc 是本课新增的术语题与描述题，单独看，不和 legacy 混。
+
 用法：
     poetry run python scripts/rag_eval.py
     poetry run python scripts/rag_eval.py --rerank --dump eval_rerank.json
@@ -40,6 +44,18 @@ def load_dump(path: str) -> dict[str, int]:
     return {item["q"]: int(item["rank"]) for item in data}
 
 
+def summarize(ranks: list[int], top_k: int) -> tuple[float, float, float]:
+    """一组名次 → (Recall@top_k, Recall@30, MRR@10)。
+
+    名次 0 表示前 30 名里没有，三个指标都记 0；MRR@10 里排在 10 名外也记 0。
+    """
+    n = len(ranks)
+    recall_k = sum(1 for rank in ranks if 0 < rank <= top_k) / n
+    recall_30 = sum(1 for rank in ranks if 0 < rank <= PROBE_K) / n
+    mrr = sum((1.0 / rank) if 0 < rank <= 10 else 0.0 for rank in ranks) / n
+    return recall_k, recall_30, mrr
+
+
 async def main(top_k: int, rerank: bool, dump: str, baseline: str) -> None:
     questions = load_questions()
     base = load_dump(baseline) if baseline else {}
@@ -50,30 +66,28 @@ async def main(top_k: int, rerank: bool, dump: str, baseline: str) -> None:
     try:
         async with pool.acquire() as conn:
             retriever = Retriever(conn)
-            hit_at_k = 0
-            hit_at_30 = 0
-            rr_sum = 0.0
             rows: list[dict] = []
 
             for item in questions:
                 q, gold = item["q"], set(item["gold_slugs"])
                 hits = await retriever.search(q, top_k=PROBE_K, rerank=rerank)
                 slugs = [h.slug for h in hits]
-
                 rank = next((i + 1 for i, s in enumerate(slugs) if s in gold), 0)
-                hit_at_k += int(0 < rank <= top_k)
-                hit_at_30 += int(0 < rank <= PROBE_K)
-                # MRR@10：排在 10 名之外一律记 0，不是记 1/rank
-                rr_sum += (1.0 / rank) if 0 < rank <= 10 else 0.0
                 rows.append({"q": q, "rank": rank, "slugs": slugs[:10]})
 
-            n = len(questions)
+            groups: dict[str, list[int]] = {}
+            for item, row in zip(questions, rows):
+                groups.setdefault(str(item.get("type", "legacy")), []).append(row["rank"])
+
+            print(f"题数 {len(questions)} | 重排 {'开' if rerank else '关'} | 探针 {PROBE_K} 条\n")
             print(
-                f"题数 {n} | 重排 {'开' if rerank else '关'} | "
-                f"Recall@{top_k} = {hit_at_k / n:.3f} | "
-                f"Recall@{PROBE_K} = {hit_at_30 / n:.3f} | "
-                f"MRR@10 = {rr_sum / n:.3f}\n"
+                f"{'组':<8}{'题数':>6}{'R@' + str(top_k):>8}{'R@' + str(PROBE_K):>9}{'MRR@10':>9}"
             )
+            for name in ["ALL"] + list(groups):
+                ranks = [row["rank"] for row in rows] if name == "ALL" else groups[name]
+                recall_k, recall_30, mrr = summarize(ranks, top_k)
+                print(f"{name:<8}{len(ranks):>6}{recall_k:>8.3f}{recall_30:>9.3f}{mrr:>9.3f}")
+            print()
 
             for item, row in zip(questions, rows):
                 rank = row["rank"]

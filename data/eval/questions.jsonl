@@ -49,3 +49,37 @@
 {"q": "结构化输出怎么保证模型一定返回 JSON", "gold_slugs": ["25-2-aiying-yong-gong-cheng-di-2zhou-jie-gou-hua-shu-chu-yu-gong-ju-diao-yong"]}
 {"q": "RAG 的召回率和准确率怎么评估", "gold_slugs": ["25-4-aiying-yong-gong-cheng-di-4zhou-ragjian-suo-yu-ping-ce"]}
 {"q": "简历里没做的事该怎么写", "gold_slugs": ["30-shou-kou-yu-biao-da"]}
+{"q": "中间件的执行顺序是添加顺序还是相反顺序", "gold_slugs": ["01-zhong-jian-jian-yu-yi-lai-zhu-ru"], "type": "term"}
+{"q": "后台任务是在响应返回之前还是之后执行", "gold_slugs": ["02-hou-tai-ren-wu-yu-websocket"], "type": "term"}
+{"q": "有序集合里 score 决定什么", "gold_slugs": ["03-redisshu-ju-lei-xing-yu-ji-ben-cao-zuo"], "type": "term"}
+{"q": "Cache-Aside 的读流程有哪几步", "gold_slugs": ["04-redishuan-cun-ce-lue"], "type": "term"}
+{"q": "白名单和黑名单两种 Token 策略差在哪", "gold_slugs": ["05-redishui-hua-guan-li"], "type": "term"}
+{"q": "APIView、GenericAPIView 和 ModelViewSet 三层各解决什么", "gold_slugs": ["10-drfshi-tu-yu-lu-you"], "type": "term"}
+{"q": "认证和权限分别对应 DRF 的哪两个类", "gold_slugs": ["11-drfren-zheng-yu-quan-xian"], "type": "term"}
+{"q": "Vite 代理解决的是什么问题", "gold_slugs": ["17-axioslian-diao-fastapi"], "type": "term"}
+{"q": "set -euo pipefail 里三个选项各拦什么", "gold_slugs": ["19-linuxji-chu-yu-shelljiao-ben"], "type": "term"}
+{"q": "gunicorn 的 worker 数量按什么定", "gold_slugs": ["20-gunicornyu-nginxbu-shu"], "type": "term"}
+{"q": "TCP 三次握手为什么不是两次", "gold_slugs": ["22-ji-suan-ji-wang-luo"], "type": "term"}
+{"q": "死锁的四个必要条件是什么", "gold_slugs": ["23-cao-zuo-xi-tong"], "type": "term"}
+{"q": "什么是回表，覆盖索引为什么能避免它", "gold_slugs": ["24-mysql"], "type": "term"}
+{"q": "P95 和平均值哪个更能说明问题", "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"], "type": "term"}
+{"q": "角色存数据库还是写死在代码里，怎么取舍", "gold_slugs": ["28-rbacjiao-se-yu-quan-xian"], "type": "term"}
+{"q": "202 和 200 的区别是什么", "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"], "type": "term"}
+{"q": "RRF 融合解决什么问题", "gold_slugs": ["31-ragjian-suo-ceng"], "type": "term"}
+{"q": "一个请求进来，为什么有的检查在路由之前就跑完了", "gold_slugs": ["01-zhong-jian-jian-yu-yi-lai-zhu-ru"], "type": "desc"}
+{"q": "页面不刷新，怎么还能收到新消息", "gold_slugs": ["02-hou-tai-ren-wu-yu-websocket"], "type": "desc"}
+{"q": "想按时间倒序取最新 10 条，用什么结构", "gold_slugs": ["03-redisshu-ju-lei-xing-yu-ji-ben-cao-zuo"], "type": "desc"}
+{"q": "数据库改了之后，页面上看到的还是旧的，为什么", "gold_slugs": ["04-redishuan-cun-ce-lue"], "type": "desc"}
+{"q": "发现有人盗号登录，能不能立刻让他下线", "gold_slugs": ["05-redishui-hua-guan-li"], "type": "desc"}
+{"q": "同一份数据，列表和详情为什么用两个地址", "gold_slugs": ["10-drfshi-tu-yu-lu-you"], "type": "desc"}
+{"q": "登录了但看不到别人的数据，是哪里挡的", "gold_slugs": ["11-drfren-zheng-yu-quan-xian"], "type": "desc"}
+{"q": "前端调接口报跨域，后端明明写了允许", "gold_slugs": ["17-axioslian-diao-fastapi"], "type": "desc"}
+{"q": "怎么把输出同时存进文件又打在屏幕上", "gold_slugs": ["19-linuxji-chu-yu-shelljiao-ben"], "type": "desc"}
+{"q": "前端路由刷新后 404，但首页能打开", "gold_slugs": ["20-gunicornyu-nginxbu-shu"], "type": "desc"}
+{"q": "页面能打开但接口很慢，怎么定位是哪一段", "gold_slugs": ["22-ji-suan-ji-wang-luo"], "type": "desc"}
+{"q": "程序申请了远超物理内存的空间却没崩，为什么", "gold_slugs": ["23-cao-zuo-xi-tong"], "type": "desc"}
+{"q": "加了索引为什么还是慢", "gold_slugs": ["24-mysql"], "type": "desc"}
+{"q": "用户说偶尔卡一下，怎么定位", "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"], "type": "desc"}
+{"q": "新来一个运营，怎么让他只能看不能改", "gold_slugs": ["28-rbacjiao-se-yu-quan-xian"], "type": "desc"}
+{"q": "同一个表单点两下，会不会生成两条", "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"], "type": "desc"}
+{"q": "问一句话，怎么找到最相关的那几段", "gold_slugs": ["31-ragjian-suo-ceng"], "type": "desc"}

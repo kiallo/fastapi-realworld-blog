@@ -8,7 +8,7 @@
 {"q": "Elasticsearch 的倒排索引是怎么存的"}
 {"q": "Flink 的水位线怎么处理乱序数据"}
 {"q": "Svelte 的编译时优化比虚拟 DOM 好在哪"}
-{"q": "Kotlin 协程和线程的区别是什么"}
+{"q": "Raft 协议的选举过程怎么保证不会出现两个 leader"}
 {"q": "C++ 的 RAII 解决了什么问题"}
 {"q": "微前端 qiankun 的沙箱是怎么隔离的"}
 {"q": "Spark 的 RDD 为什么能容错"}

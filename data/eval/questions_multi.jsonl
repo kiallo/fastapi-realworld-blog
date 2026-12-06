@@ -1,0 +1,20 @@
+{"q": "那它过期了怎么办？", "history": [{"role": "user", "content": "项目的缓存是怎么做的？"}, {"role": "assistant", "content": "两级：本地进程内 LRU 挡热点，Redis 挡跨进程。读走 Cache-Aside，先查缓存，没有再查库并回填。"}], "gold_slugs": ["04-redishuan-cun-ce-lue"]}
+{"q": "那同时来一万个请求都没命中呢？", "history": [{"role": "user", "content": "项目的缓存是怎么做的？"}, {"role": "assistant", "content": "两级：本地进程内 LRU 挡热点，Redis 挡跨进程。读走 Cache-Aside，先查缓存，没有再查库并回填。"}], "gold_slugs": ["04-redishuan-cun-ce-lue"]}
+{"q": "那 P95 为什么没降下来？", "history": [{"role": "user", "content": "压测是怎么做的？"}, {"role": "assistant", "content": "用 k6 按三个 stage 打流，看 QPS 和 P50/P95/P99 三个分位，错误率一起看。"}], "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"]}
+{"q": "那怎么看出是哪个接口拖的？", "history": [{"role": "user", "content": "压测是怎么做的？"}, {"role": "assistant", "content": "用 k6 按三个 stage 打流，看 QPS 和 P50/P95/P99 三个分位，错误率一起看。"}], "gold_slugs": ["27-ke-guan-ce-xing-yu-ya-ce"]}
+{"q": "那它是怎么挡住别人改我的文章的？", "history": [{"role": "user", "content": "权限是怎么分的？"}, {"role": "assistant", "content": "角色绑权限、用户绑角色，权限矩阵先写清楚，视图里用一个类统一挡。"}], "gold_slugs": ["28-rbacjiao-se-yu-quan-xian"]}
+{"q": "那这个检查写在代码里还是放数据库？", "history": [{"role": "user", "content": "权限是怎么分的？"}, {"role": "assistant", "content": "角色绑权限、用户绑角色，权限矩阵先写清楚，视图里用一个类统一挡。"}], "gold_slugs": ["28-rbacjiao-se-yu-quan-xian"]}
+{"q": "那它失败了怎么办？", "history": [{"role": "user", "content": "为什么接口返回 202？"}, {"role": "assistant", "content": "任务丢进队列异步跑，接口先回 202，再给一个轮询接口查状态。"}], "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}
+{"q": "那同一个任务重复提交会不会跑两次？", "history": [{"role": "user", "content": "为什么接口返回 202？"}, {"role": "assistant", "content": "任务丢进队列异步跑，接口先回 202，再给一个轮询接口查状态。"}], "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}
+{"q": "那它们的顺序是谁定的？", "history": [{"role": "user", "content": "中间件是干什么的？"}, {"role": "assistant", "content": "请求进路由之前的一道处理链，日志和计时都在这里做。"}], "gold_slugs": ["01-zhong-jian-jian-yu-yi-lai-zhu-ru"]}
+{"q": "那它和依赖注入是什么关系？", "history": [{"role": "user", "content": "中间件是干什么的？"}, {"role": "assistant", "content": "请求进路由之前的一道处理链，日志和计时都在这里做。"}], "gold_slugs": ["01-zhong-jian-jian-yu-yi-lai-zhu-ru"]}
+{"q": "那它开几个 worker 合适？", "history": [{"role": "user", "content": "线上是怎么部署的？"}, {"role": "assistant", "content": "systemd 拉起 gunicorn，nginx 在前面做反向代理和静态文件托管。"}], "gold_slugs": ["20-gunicornyu-nginxbu-shu"]}
+{"q": "那代码更新了怎么不停机换掉？", "history": [{"role": "user", "content": "线上是怎么部署的？"}, {"role": "assistant", "content": "systemd 拉起 gunicorn，nginx 在前面做反向代理和静态文件托管。"}], "gold_slugs": ["20-gunicornyu-nginxbu-shu"]}
+{"q": "那为什么不是两次？", "history": [{"role": "user", "content": "TCP 握手讲一下"}, {"role": "assistant", "content": "三次握手建连接，四次挥手断开，主动关闭方要等 2MSL。"}], "gold_slugs": ["22-ji-suan-ji-wang-luo"]}
+{"q": "那这个和 HTTPS 握手是一回事吗？", "history": [{"role": "user", "content": "TCP 握手讲一下"}, {"role": "assistant", "content": "三次握手建连接，四次挥手断开，主动关闭方要等 2MSL。"}], "gold_slugs": ["22-ji-suan-ji-wang-luo"]}
+{"q": "那关键词那一路还要不要？", "history": [{"role": "user", "content": "检索层是怎么做的？"}, {"role": "assistant", "content": "向量召回和关键词召回各捞一批，融合之后交给重排。"}], "gold_slugs": ["31-ragjian-suo-ceng"]}
+{"q": "那它俩的分数怎么合到一起？", "history": [{"role": "user", "content": "检索层是怎么做的？"}, {"role": "assistant", "content": "向量召回和关键词召回各捞一批，融合之后交给重排。"}], "gold_slugs": ["31-ragjian-suo-ceng"]}
+{"q": "那多台机器怎么共享？", "history": [{"role": "user", "content": "登录状态存在哪？"}, {"role": "assistant", "content": "登录后把 token 写进 Redis 白名单，cookie 里只放 token 本身。"}], "gold_slugs": ["05-redishui-hua-guan-li"]}
+{"q": "那用户登出以后，旧 token 还能用吗？", "history": [{"role": "user", "content": "登录状态存在哪？"}, {"role": "assistant", "content": "登录后把 token 写进 Redis 白名单，cookie 里只放 token 本身。"}], "gold_slugs": ["05-redishui-hua-guan-li"]}
+{"q": "那网络重试算不算重复？", "history": [{"role": "user", "content": "怎么防重复提交？"}, {"role": "assistant", "content": "客户端带一个幂等键，服务端靠唯一约束挡住重复写入。"}], "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}
+{"q": "那这个键存在哪？", "history": [{"role": "user", "content": "怎么防重复提交？"}, {"role": "assistant", "content": "客户端带一个幂等键，服务端靠唯一约束挡住重复写入。"}], "gold_slugs": ["29-yi-bu-ren-wu-yu-mi-deng"]}

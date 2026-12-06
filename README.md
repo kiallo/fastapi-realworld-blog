@@ -11,8 +11,10 @@
 ├── .github/            # GitHub 配置（CI：lint.yml、tests.yml）
 ├── .vscode/            # 编辑器配置
 ├── app/                # 主应用源码
+├── data/               # 数据（data/eval/ 下是 120 题 RAG 评测集）
 ├── demos/              # 学习/演示与压测脚本
-├── scripts/            # 便捷命令脚本
+├── docs/               # 说明文档（压测报告、RAG 报告、归因）
+├── scripts/            # 运维命令 + RAG 建索引/评测脚本
 ├── tests/              # 测试代码
 ├── .dockerignore
 ├── .env.example             # 开发环境变量模板
@@ -88,6 +90,8 @@
     - `articles_common.py` —— 公共依赖
     - `articles_summary.py` —— AI 摘要接口（`GET` 公开读取 / `POST` 仅作者生成，路径同为 `/api/articles/{slug}/summary`）
   - `hello.py` —— 系统与教学端点：`/`、`/ping`、`/health`（检查数据库等依赖状态）、`/slow`（测耗时中间件）、`/db-test`、`/repo-test`、`/me`、`/required-auth`、`/optional-auth`
+  - `rag.py` —— **RAG 问答**：`POST /rag/search`（纯检索）、`POST /rag/answer`（同步带引用）、
+    `POST /rag/answer/stream`（SSE 流式，事件 `citations` → `delta`×n → `done`）
   - `items.py` —— Pydantic 教学示例（参数校验、路径/查询参数）
   - `demo/` —— **学习演示接口**，不影响正式接口：
     - `cache.py` —— 缓存读写演示
@@ -162,6 +166,14 @@
 - `token_storage.py` —— **Redis 会话存储**：白名单策略（JWT 里的 `sid` 必须在 Redis 中存在且一致才算有效）、Token 黑名单、在线用户集合
 - `summary.py` —— 摘要生成：`AsyncOpenAI` 调用、总超时（`asyncio.wait_for`）、限流/5xx 重试一次、schema 校验与修复重试
 - `authentication.py`、`comments.py` —— 其他业务逻辑
+- `rag/` —— **RAG 链路**（31–41 课的产出，7 个模块）：
+  - `chunking.py` —— 按标题切块（600 字上限）、`to_embed_text`（剥代码再向量化）、jieba 分词
+  - `embedding.py` —— jina-embeddings-v2-base-zh（768 维），全局单例
+  - `retriever.py` —— 向量 + 关键词双路召回 → RRF → 按篇配额 → 交叉编码器重排
+  - `rerank.py` —— 重排模型封装（窗口化打分）
+  - `rewrite.py` —— 多轮指代消解：把"那它过期了怎么办"补成独立问句
+  - `prompt.py` —— 两套提示词（JSON / 流式）+ 上下文拼装 + 历史裁剪（6 轮 / 2000 字）
+  - `answer.py` —— 生成与三层拒答（no_hit / low_score / low_confidence）
 
 ### `app/resources/` —— 资源字符串
 
@@ -171,16 +183,16 @@
 
 ## 三、`tests/` —— 测试
 
-**101 个用例，`app/` 覆盖率 73%**。按职责分四层：
+**151 个用例，`app/` 覆盖率 76%**。按职责分四层：
 
 | 目录/文件 | 用例 | 测什么 |
 |---|---|---|
 | `conftest.py` | — | 测试夹具：`client` 走 ASGI 内存传输 + lifespan 管理 |
 | `fake_asyncpg_pool.py` | — | 假连接池，供 SQL 层测试免真实数据库 |
-| `test_api/test_routes/` | 16 | 真正的 HTTP 接口：`test_hello`(4)、`test_authentication`(4)、`test_summary`(8) |
+| `test_api/test_routes/` | 26 | 真正的 HTTP 接口：`test_summary`(8)、`test_rbac`(5)、`test_summary_tasks`(5)、`test_hello`(4)、`test_authentication`(4) |
 | `test_db/repositories/` | 22 | SQL 层：`test_articles`(7)、`test_tags`(5)、`test_profiles`(5)、`test_comments`(5) |
-| `test_core/test_cache.py` | 12 | 缓存 key 命名、TTL、空值哨兵（防穿透） |
-| `test_services/` | 45 | `test_summary`(14)、`test_token_storage`(19)、`test_jwt`(7)、`test_security`(5) |
+| `test_core/` | 17 | `test_cache`(12)：key 命名、TTL、空值哨兵；`test_observability`(5)：中间件与指标 |
+| `test_services/` | 80 | `test_token_storage`(19)、`test_rag`(14)、`test_summary`(14)、`test_rag_answer`(11)、`test_rag_chat`(10)、`test_jwt`(7)、`test_security`(5) |
 | `test_schemas/test_rw_model.py` | 6 | camelCase 别名与 datetime 序列化 |
 
 **分层原则**——每层的"可信度"不同，别混为一谈：
@@ -211,8 +223,10 @@ $env:APP_ENV="test"
 .\.venv\Scripts\python.exe -m pytest tests/test_api/test_routes/test_summary.py::test_post_returns_409_when_lock_held -q
 ```
 
-**已知短板**：`app/core/cache.py` 68%（`view_count`、`invalidate_article` 未测）、
-`app/services/articles.py` 53%。`token_storage.py` 已从 29% 补到 81%。
+**已知短板**：`app/api/dependencies/permissions.py` 与 `app/core/cache_decorator.py` 都是 **0%**
+（前者靠 `test_rbac` 从接口层间接覆盖，后者是装饰器工具没单独测）；
+`app/services/rag/retriever.py` **43%**（数学部分有单测，`search()` 全链路靠评测脚本验证，不靠单测）；
+`app/core/cache.py` 68%、`app/services/articles.py` 53%。
 
 ---
 
@@ -221,7 +235,7 @@ $env:APP_ENV="test"
 | 目录       | 作用                                                                                                                                                                                                                        |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `demos/`   | 学习与演练脚本：`demo_week1_review.py`（第一周综合复习）、`demo_session.py`（Redis 会话演示）、`demo_bench_articles.py`（文章列表并发压测）、`demo_project_health.py`（组件健康检查）、`test_redis.py`、`test_websocket.py` |
-| `scripts/` | 便捷命令脚本：`test`（跑 pytest）、`format`（格式化）、`run_dev.bat`（Windows 下带 `--reload` 启动开发服务器）                                                                                                              |
+| `scripts/` | 两类：① 命令 —— `test`（跑 pytest）、`format`（格式化）、`run_dev.bat`（带 `--reload` 启动）；② **RAG 工具链** —— `rag_index.py`（建块索引）、`rag_eval.py`（分层评测）、`rag_multi_eval.py`（多轮两列对比）、`rag_refusal_eval.py`（拒答）、`eval_check.py`（校验题库）、`rag_probe_{route,cosine,granularity}.py`（归因探针），以及 `rag_smoke/rag_report/rag_chat_check` 等验收脚本 |
 | `.github/` | GitHub Actions：`workflows/lint.yml`（代码风格检查）、`workflows/tests.yml`（测试）                                                                                                                                         |
 | `.vscode/` | 编辑器配置（调试/解释器设置）                                                                                                                                                                                               |
 
@@ -267,6 +281,59 @@ $env:APP_ENV="test"
 - 成功率 10/10，人工评分 D/20；
 - 局限：样本只有 10 条、单人标注、单模型，数字只说明方向，不是 benchmark。
 
+## 六、RAG 问答接口
+
+把 41 篇技术笔记做成知识库，先检索、再让模型只依据检索结果作答。
+
+### 链路
+
+```
+问题 ─┬─ 多轮改写（有 history 时先把指代补全）
+      ├─ 向量召回 Top30（jina 768 维）
+      ├─ 关键词召回 Top30（jieba + tsvector）
+      ├─ RRF 融合（向量 1.0 / 关键词 0.0 —— 只提名、不投票）
+      ├─ 按篇配额（同篇最多 1 块，最多 30 篇）
+      ├─ 交叉编码器重排（清洗 + 截 280 字）
+      ├─ 取 Top5 拼编号上下文
+      ├─ 模型作答：JSON（同步）或流式（SSE）
+      └─ 三层拒答：无命中 → 分低 → 置信度低
+```
+
+### 接口
+
+| 接口 | 方法 | 说明 |
+|---|---|---|
+| `/api/rag/search` | `POST` | 只检索不生成，返回命中块（调试/评估用） |
+| `/api/rag/answer` | `POST` | 同步返回 `answer + citations + confidence + 成本`；支持 `history` |
+| `/api/rag/answer/stream` | `POST` | SSE：`citations`（来源列表）→ `delta`×n（逐字）→ `done` |
+
+### 评测（`data/eval/`）
+
+| 文件 | 题数 | 用途 |
+|---|---|---|
+| `questions.jsonl` | 85 | 单轮检索：`legacy` 51 + `term` 17 + `desc` 17 |
+| `questions_multi.jsonl` | 20 | 多轮代词追问（带 history） |
+| `questions_none.jsonl` | 15 | 库里确实没有的题，测拒答 |
+
+| 指标 | 值 |
+|---|---|
+| 单轮 Recall@5（ALL 85） | 0.824 |
+| ↳ legacy 51（历史基线，不许变） | **0.882**（Recall@30 0.961 / MRR@10 0.668） |
+| ↳ term 17（术语型） | 0.941 |
+| ↳ desc 17（只描述现象，不带术语） | **0.529** ← 已知短板 |
+| 多轮（20 题） | 不重写 0.500 → 重写 **1.000**，救回 10 题 |
+| 拒答 | 15/15 拒对；85 道该答的误拒 0 |
+
+> `desc` 只有 0.529 不是题写错了：三个探针把损失定位到**向量召回**，
+> 再定位到**块粒度稀释语义**；双层索引试过一轮（desc 0.53→0.71，但 legacy 掉 6 题），
+> 按预注册判据否决并回滚。证据与结论见 [`docs/rag-desc-attribution.md`](docs/rag-desc-attribution.md)。
+
+### 成本
+
+单问约 **¥0.0047**（检索 0 成本 + 一次生成）；流式与同步同价。
+
+---
+
 ## 变更记录
 
 ### 2026-11-16
@@ -275,6 +342,16 @@ $env:APP_ENV="test"
   并设置 `env_file=None`，避免 `.env` 里的 `DATABASE_URL` 覆盖；`conftest.py` 在会话开始时
   自动执行 `alembic upgrade head`。测试不再写入开发库 `realworld`。
 - **用例**：43 → 101，`app/` 覆盖率 73%。分层：接口（连真库）、仓储（假连接池）、服务与缓存（fakeredis）。
+
+### 2026-12-06
+
+- **RAG 评测体系**：题库 51 → **120 题**（单轮 85 / 多轮 20 / 拒答 15），按 `type` 分层统计，
+  `legacy` 51 题保持原样以保证与历史指标同口径；新增 `scripts/eval_check.py` 校验题库。
+- **多轮**：`services/rag/rewrite.py` 指代消解 + `prompt.py` 历史双预算裁剪（6 轮 / 2000 字）。
+- **指标**：单轮 0.824（legacy 0.882 / term 0.941 / desc 0.529）；多轮 0.500→1.000；拒答 15/15。
+- **归因**：三个只读探针（`rag_probe_route/cosine/granularity`）定位描述题短板；双层索引实验
+  做了但**按判据否决**，结论是瓶颈在重排而非索引，见 `docs/rag-desc-attribution.md`。
+- **用例**：101 → **151**，覆盖率 73% → **76%**（新增 RAG 检索/生成/多轮共 35 条）。
 
 ## 总结
 

@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import get_app_settings  # noqa: E402
 
-SKIP_PARTS = ("00_学习路线",)  # 目录索引类文件，不是知识内容
+SKIP_PARTS = ("00_学习路线", "项目改造")  # 目录索引类文件，不是知识内容
 
 
 def parse_markdown(p: Path) -> tuple[str, str, str]:

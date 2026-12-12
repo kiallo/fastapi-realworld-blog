@@ -1,6 +1,6 @@
 from typing import AsyncIterator, Literal, Optional, cast
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -12,11 +12,26 @@ from app.services.rag.retriever import Retriever
 router = APIRouter()
 
 
+async def ensure_scope_exists(conn, slug: Optional[str]) -> None:
+    """scope 传了但文章不存在 → 404，不静默退化成全库。
+
+    校验的是 articles 而不是 rag_chunks：32–41 课在 articles 里存在但没有块，
+    它们应该返回"0 块"，不是"文章不存在"。
+    """
+    if not slug:
+        return
+    exists = await conn.fetchval("SELECT 1 FROM articles WHERE slug = $1", slug)
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="文章不存在")
+
+
 class SearchIn(BaseModel):
     q: str = Field(..., min_length=1, max_length=200)
     top_k: int = Field(5, ge=1, le=20)
     # None = 跟 rag_rerank_enabled 配置走
     rerank: Optional[bool] = None
+    # 只在这篇文章里检索；None = 全库（与改动前完全一致）
+    scope: Optional[str] = Field(default=None, max_length=255)
 
 
 class ChatTurn(BaseModel):
@@ -45,10 +60,16 @@ async def rag_search(
     request: Request,
     conn=Depends(get_connection_from_pool),
 ):
+    await ensure_scope_exists(conn, payload.scope)
     """混合检索：返回最相关的若干片段（公开接口）。"""
     settings = cast(AppSettings, request.app.state.settings)
     use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
-    hits = await Retriever(conn).search(payload.q, payload.top_k, rerank=use_rerank)
+    hits = await Retriever(conn).search(
+        payload.q,
+        payload.top_k,
+        rerank=use_rerank,
+        scope_slug=payload.scope,
+    )
     return [HitOut(**h.__dict__) for h in hits]
 
 
@@ -57,6 +78,8 @@ class AnswerIn(BaseModel):
     top_k: int = Field(5, ge=1, le=10)
     # None = 跟 rag_rerank_enabled 配置走；显式传 false 可以强制关掉，方便对比
     rerank: Optional[bool] = None
+    # 只在这篇文章里检索；None = 全库
+    scope: Optional[str] = Field(default=None, max_length=255)
     # 之前的轮次，**不含本次问题**。20 条是硬上限，服务端再按字符预算裁一次。
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
 
@@ -80,6 +103,7 @@ async def rag_answer(
     request: Request,
     conn=Depends(get_connection_from_pool),
 ) -> AnswerOut:
+    await ensure_scope_exists(conn, payload.scope)
     """问答：检索 → 重排 → 生成 → 引用校验 → 拒答（同步 JSON）。"""
     settings = cast(AppSettings, request.app.state.settings)
     service = get_answer_service(request)
@@ -88,7 +112,12 @@ async def rag_answer(
     history = [turn.model_dump() for turn in payload.history]
     # 检索用改写后的 query，生成用原问题 + history：两件事分开，别混（1.3）。
     query = await service.rewrite(payload.q, history)
-    hits = await Retriever(conn).search(query, payload.top_k, rerank=use_rerank)
+    hits = await Retriever(conn).search(
+        query,
+        payload.top_k,
+        rerank=use_rerank,
+        scope_slug=payload.scope,
+    )
     # 阈值只在重排开时有意义：关掉重排时 score 是 RRF 分（0.01 量级）
     min_score = settings.rag_rerank_min_score if use_rerank else 0.0
 
@@ -113,6 +142,7 @@ async def rag_answer_stream(
     request: Request,
     conn=Depends(get_connection_from_pool),
 ) -> StreamingResponse:
+    await ensure_scope_exists(conn, payload.scope)
     """问答（SSE）：先发来源列表，再逐字发正文，最后 done。
 
     事件格式（标准 SSE，前端用 fetch + ReadableStream 读）：
@@ -133,7 +163,12 @@ async def rag_answer_stream(
     query = await service.rewrite(payload.q, history)
 
     # 检索先做完：连接要尽快归还连接池，不能让它横跨整个流。
-    hits = await Retriever(conn).search(query, payload.top_k, rerank=use_rerank)
+    hits = await Retriever(conn).search(
+        query,
+        payload.top_k,
+        rerank=use_rerank,
+        scope_slug=payload.scope,
+    )
     min_score = settings.rag_rerank_min_score if use_rerank else 0.0
 
     async def event_stream() -> AsyncIterator[str]:

@@ -12,10 +12,13 @@
 """
 
 import json
+import logging
 from typing import Any, Optional
 
 from app.core.metrics import RAG_REFUSED_TOTAL
 from app.services.rag.retriever import Hit, Retriever
+
+logger = logging.getLogger(__name__)
 
 NO_INDEX_TEXT = "这一篇还没有建立索引，暂时问不了。目前已建索引的是第 1–31 课。"
 NO_HIT_TEXT = "这一篇没讲，库里其他课也没有找到相关内容。"
@@ -92,6 +95,13 @@ def escape_events(reason: str, candidate: Optional[dict[str, Any]] = None) -> li
         payload = {"sources": [], "refused": True, "reason": "no_hit"}
 
     RAG_REFUSED_TOTAL.labels(reason=reason).inc()
+
+    # 日志与 answer.py 的两处拒答同一个格式，方便一条 grep 收全
+    detail = ""
+    if reason == "escape" and candidate:
+        detail = f" lesson={candidate['lesson_no']} score={candidate['score']:.3f}"
+    logger.info(f"RAG 拒答 reason={reason}{detail}")
+
     return [
         ("citations", json.dumps(payload, ensure_ascii=False)),
         ("delta", json.dumps({"text": text}, ensure_ascii=False)),

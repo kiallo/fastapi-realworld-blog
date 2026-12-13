@@ -54,6 +54,13 @@ class AppSettings(BaseAppSettings):
     rag_rerank_enabled: bool = True
     # 拒答阈值。0.0 = 不过滤（只拦"无命中"）。
     rag_rerank_min_score: float = 0.0  # 本机实测两组重叠，保持 0.0（第 2 层不过滤）
+    # ===== 越界指路（第 05 课新增）=====
+    # 关掉就回到 04 的行为：分数再低也把块喂给模型，让它自己说"没有"。
+    rag_escape_enabled: bool = True
+    # 第一跳（单篇）低于它 → 判「这一篇没讲」。空档在 0.066 / 0.213 之间。
+    rag_escape_scope_min_score: float = 0.10
+    # 第二跳（全库）低于它 → 判「全库也没有」，不给指路按钮。空档在 0.014 / 0.322 之间。
+    rag_escape_global_min_score: float = 0.25
     rag_answer_min_confidence: float = 0.4
     # 塞进 prompt 的上下文字符上限。1 个汉字 ≈ 1 token，4000 字约 4000 token。
     rag_answer_max_context_chars: int = 4000

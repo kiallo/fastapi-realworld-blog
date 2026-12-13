@@ -7,9 +7,18 @@ from pydantic import BaseModel, Field
 from app.api.dependencies.database import get_connection_from_pool
 from app.core.settings.app import AppSettings
 from app.services.rag.answer import get_answer_service
+from app.services.rag.escape import plan_escape
 from app.services.rag.retriever import Retriever
 
 router = APIRouter()
+
+# 三条流（正常作答 / 指路 / 拒答）共用同一组响应头
+STREAM_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    # nginx 默认会缓冲响应；不写这一行，用户要等到最后才看到字
+    "X-Accel-Buffering": "no",
+}
 
 
 async def ensure_scope_exists(conn, slug: Optional[str]) -> None:
@@ -171,6 +180,23 @@ async def rag_answer_stream(
     )
     min_score = settings.rag_rerank_min_score if use_rerank else 0.0
 
+    # 越界指路：只在 scoped 模式下判断；全库路径（/ask）一行不变
+    if payload.scope and settings.rag_escape_enabled:
+        escape = await plan_escape(
+            conn,
+            query,
+            payload.scope,
+            hits,
+            scope_min=settings.rag_escape_scope_min_score,
+            global_min=settings.rag_escape_global_min_score,
+        )
+        if escape is not None:
+            return StreamingResponse(
+                (f"event: {name}\ndata: {data}\n\n" for name, data in escape),
+                media_type="text/event-stream",
+                headers=STREAM_HEADERS,
+            )
+
     async def event_stream() -> AsyncIterator[str]:
         async for event, data in service.answer_stream(
             payload.q, hits, min_score=min_score, history=history
@@ -180,10 +206,5 @@ async def rag_answer_stream(
     return StreamingResponse(
         event_stream(),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            # nginx 默认会缓冲响应；不写这一行，用户要等到最后才看到字
-            "X-Accel-Buffering": "no",
-        },
+        headers=STREAM_HEADERS,
     )

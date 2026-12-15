@@ -264,7 +264,7 @@ async def main():
     print("+" + "=" * 58 + "+")
 
     # 连接 Redis
-    r = redis.Redis(host="localhost", port=6379, db=0, decode_responses=True)
+    r = redis.Redis(host="127.0.0.1", port=16379, db=0, decode_responses=True)
 
     # 检查连接
     try:
@@ -272,7 +272,7 @@ async def main():
         print("\n✅ Redis 连接成功")
     except Exception as e:
         print(f"\n❌ Redis 连接失败: {e}")
-        print("请先启动 Redis: docker run -d --name redis-server -p 6379:6379 redis:latest")
+        print("请先启动 Redis: docker run -d --name redis-server -p 127.0.0.1:16379:6379 redis:latest")
         return
 
     # 运行所有测试

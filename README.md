@@ -40,17 +40,21 @@
 | `poetry.lock`             | Poetry 锁定具体依赖版本的锁文件                                                                                                                                                                                                                                                                                                                   |
 | `alembic.ini`             | **Alembic 数据库迁移**配置，指向迁移脚本目录 `./app/db/migrations`                                                                                                                                                                                                                                                                                |
 | `Dockerfile`              | 基于 `python:3.12-slim` 构建应用镜像：装 curl、装 Poetry、`poetry install --without dev`，暴露 18000                                                                                                                                                                                                                                              |
-| `docker-compose.yml`      | 编排三个服务：`db`（PostgreSQL 16-alpine，只绑定回环 `127.0.0.1:5432`，带 healthcheck）+ `redis`（redis:7-alpine，容器间用服务名访问）+ `app`（映射 `18000:18000`，`restart: unless-stopped`，启动前先跑 `alembic upgrade head` 再拉起 uvicorn）                                                                                                  |
+| `docker-compose.yml`      | 编排三个服务：`db`（PostgreSQL 16-alpine，宿主只绑定回环 `127.0.0.1:15432`，带 healthcheck）+ `redis`（redis:7-alpine，容器间用服务名访问）+ `app`（映射 `18000:18000`，`restart: unless-stopped`，启动前先跑 `alembic upgrade head` 再拉起 uvicorn）                                                                                                  |
 | `.env.example`            | 开发环境变量模板（`APP_ENV`、`DATABASE_URL`、`SECRET_KEY`、`REDIS_HOST`、`LLM_*`），复制成 `.env` 使用                                                                                                                                                                                                                                            |
 | `.env.production.example` | 生产环境变量模板（`POSTGRES_PASSWORD`、`SECRET_KEY`），复制成 `.env.production`；该文件已被 `.gitignore` 忽略，不会进版本库                                                                                                                                                                                                                       |
 | `.dockerignore`           | Docker 构建忽略规则                                                                                                                                                                                                                                                                                                                               |
 | `.gitignore`              | Git 忽略规则                                                                                                                                                                                                                                                                                                                                      |
 
 > 说明：compose 里包含 `redis` 服务，容器之间用服务名 `redis` 访问；
-> 本地 Poetry 后端通过 `docker-compose.override.yml` 把 Redis 映射到 `127.0.0.1:6379`。
+> 本地 Poetry 后端通过 `docker-compose.override.yml` 把 Redis 映射到 `127.0.0.1:16379`。
+>
+> 宿主端口统一用 15000 以上（db 15432 / test-db 15433 / redis 16379 / app 18000）：
+> Windows 每次开机的保留端口段会在 5000–8000 一带随机落（实测 6284–6383、5355–5954 都中过招），
+> 落到哪个端口，哪个容器就只显示 `xxxx/tcp` 而拿不到 `->`，后端连不上却照样「登录 200、之后全 401」。
 > `.env` 里必须写 `REDIS_HOST=127.0.0.1`，**不要用 `localhost`**：
 > Windows 会优先把它解析成 `::1`，连接会挂到超时，表现为“登录返回 200，
-> 但之后所有需要认证的接口都提示会话已失效”。也不要再启动独立的 Redis 容器抢 6379。
+> 但之后所有需要认证的接口都提示会话已失效”。也不要再启动独立的 Redis 容器抢 16379。
 
 ---
 
@@ -198,12 +202,12 @@
 **分层原则**——每层的"可信度"不同，别混为一谈：
 
 - `test_db/` 用 `MagicMock` 假连接，验证的是「翻译成哪个 SQL 调用」，**不证明 SQL 本身写对了**
-- `test_api/` 走 `client` fixture，真实连 `localhost:5432`（`APP_ENV` 默认 dev），写操作会落真库
+- `test_api/` 走 `client` fixture，真实连 `localhost:15432`（`.env` 的 `DATABASE_URL`），写操作会落真库
 - `test_core/` 与 `test_services/` 是纯单元测试，用 `fakeredis`，可离线跑，3 秒内出结果
 
 **运行**：
 
-# 先起测试库（独立 5433，不碰 5432 的开发库）
+# 先起测试库（独立 15433，不碰 15432 的开发库）
 docker compose up -d db redis test-db
 
 # 必须带 APP_ENV=test，否则 conftest 会直接报错
@@ -352,6 +356,15 @@ $env:APP_ENV="test"
 - **归因**：三个只读探针（`rag_probe_route/cosine/granularity`）定位描述题短板；双层索引实验
   做了但**按判据否决**，结论是瓶颈在重排而非索引，见 `docs/rag-desc-attribution.md`。
 - **用例**：101 → **151**，覆盖率 73% → **76%**（新增 RAG 检索/生成/多轮共 35 条）。
+
+### 2026-12-15
+
+- **宿主端口挪到 15000+**：`docker-compose.yml` 的 db `5432→15432`、test-db `5433→15433`，
+  `docker-compose.override.yml` 的 redis `6379→16379`；`.env` 的 `DATABASE_URL` 与 `alembic.ini`
+  同步到 15432、新增 `REDIS_PORT=16379`；`TestAppSettings` 与 CI workflow 也改到 15433 / 16379
+  （本机与 CI 同一个号，跑测试只需 `APP_ENV=test`）。原因：Windows 保留端口段每次开机重排，
+  6379/5432 都会中招（`WinError 10013`），容器 Running 但不发布端口。
+- 迁移脚本与单测未受影响；`alembic.ini` 只能写 ASCII 注释（configparser 按系统编码读）。
 
 ## 总结
 

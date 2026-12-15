@@ -18,7 +18,9 @@ jobs:
           POSTGRES_PASSWORD: testpass
           POSTGRES_DB: realworld_test
         ports:
-          - 5433:5432
+          # 与 TestAppSettings.database_url 的 15433 对齐（本机避开 Windows 保留端口段，
+          # CI 里没有这个问题，但两边用同一个号，少一个需要记的例外）
+          - 15433:5432
         options: >-
           --health-cmd="pg_isready -U postgres"
           --health-interval=10s
@@ -28,7 +30,8 @@ jobs:
       redis:
         image: redis:7-alpine
         ports:
-          - 6379:6379
+          # 与 TestAppSettings.redis_port 的 16379 对齐
+          - 16379:6379
         options: >-
           --health-cmd="redis-cli ping"
           --health-interval=10s

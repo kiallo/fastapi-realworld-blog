@@ -11,7 +11,7 @@ async def check_redis():
     """检查 Redis 连接"""
     print("🔍 检查 Redis 连接...")
     try:
-        r = redis.Redis(host="localhost", port=6379, db=0, decode_responses=True)
+        r = redis.Redis(host="127.0.0.1", port=16379, db=0, decode_responses=True)
         await r.ping()
         info = await r.info("server")
         version = info.get("redis_version", "unknown")
@@ -26,7 +26,7 @@ async def check_redis():
 async def check_redis_keys():
     """检查 Redis 中的 key 分布"""
     print("\n🔍 检查 Redis 数据...")
-    r = redis.Redis(host="localhost", port=6379, db=0, decode_responses=True)
+    r = redis.Redis(host="127.0.0.1", port=16379, db=0, decode_responses=True)
 
     patterns = {
         "session:*": "用户会话",

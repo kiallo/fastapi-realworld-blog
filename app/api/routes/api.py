@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.routes import authentication
 from app.api.routes import collections as collections_routes
 from app.api.routes import hello, items
+from app.api.routes import progress as progress_routes
 from app.api.routes import rag as rag_routes
 from app.api.routes import users
 from app.api.routes.articles import articles_summary
@@ -37,3 +38,4 @@ router.include_router(session_demo.router, prefix="/demo")
 router.include_router(articles_summary.router, prefix="/articles", tags=["articles"])
 router.include_router(rag_routes.router, prefix="/rag", tags=["rag"])
 router.include_router(collections_routes.router)
+router.include_router(progress_routes.router)

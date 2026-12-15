@@ -8,7 +8,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 必须设置}
       POSTGRES_DB: realworld
     ports:
-      - "127.0.0.1:5432:5432"
+      # ★ 宿主端口用 15432（不是 5432）：Windows 每次开机的保留端口段会在 5000–8000
+      #   一带随机落（实测 6284–6383、5355–5954 都中过招），落到 5432 时宿主绑不上
+      #   （WinError 10013），容器照跑但不发布端口。≥15000 没被占过，18000 就是例子。
+      - "127.0.0.1:15432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +28,8 @@ services:
       POSTGRES_PASSWORD: testpass
       POSTGRES_DB: realworld_test
     ports:
-      - "127.0.0.1:5433:5432"
+      # 同上，避开 Windows 保留端口的 5000–8000 一带
+      - "127.0.0.1:15433:5432"
 
 
   redis:

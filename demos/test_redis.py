@@ -8,8 +8,8 @@ def test_redis_connection():
     try:
         # 创建连接
         r = redis.Redis(
-            host='localhost',
-            port=6379,
+            host='127.0.0.1',
+            port=16379,
             db=0,
             decode_responses=True  # 自动解码为字符串
         )

@@ -13,7 +13,7 @@ import redis.asyncio as redis
 
 async def main():
     # 连接 Redis
-    r = redis.Redis(host="localhost", port=6379, db=0, decode_responses=True)
+    r = redis.Redis(host="127.0.0.1", port=16379, db=0, decode_responses=True)
 
     print("=" * 60)
     print("📌 Redis 会话管理演示")

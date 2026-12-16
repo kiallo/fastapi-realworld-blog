@@ -7,24 +7,51 @@
 
 行为：
 - 标题取 Markdown 的一级标题（没有就用文件名）
-- 描述取正文第一段非标题、非表格、非代码的文字（前 200 字）
+- 描述优先取 data/article_descriptions.json 里按 slug 配好的简介；
+  其次取正文里显式的 `> **一句话简介**：...`；都没有就用标题兜底
 - slug 由文件名拼音化生成；若冲突，追加 -2/-3
 - 已存在同 slug 则更新标题/描述/正文（幂等，可反复跑）
 """
 
 import argparse
 import asyncio
+import json
 import sys
 from pathlib import Path
 
 import asyncpg
+import redis.asyncio as redis
 from slugify import slugify
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.core.cache import ArticleCache  # noqa: E402
 from app.core.config import get_app_settings  # noqa: E402
 
 SKIP_PARTS = ("00_学习路线", "项目改造")  # 目录索引类文件，不是知识内容
+DESCRIPTIONS_PATH = Path(__file__).resolve().parents[1] / "data" / "article_descriptions.json"
+
+
+def load_descriptions() -> dict[str, str]:
+    """按 slug 配好的文章简介；文件不存在就返回空字典（不报错）。"""
+    if not DESCRIPTIONS_PATH.is_file():
+        return {}
+    data = json.loads(DESCRIPTIONS_PATH.read_text(encoding="utf-8"))
+    return {str(k): str(v) for k, v in data.items()}
+
+
+def extract_summary(body: str) -> str:
+    """只认显式标记 `> **一句话简介**：...`；找不到返回空串。
+
+    ★ 不再"从正文抓第一行普通文字"：课程正文第一段常是终端约定、路径代号、
+      学习目标编号——抓出来就是挂在标题下面的错位句子（2026-12-16 排查过 50 篇）。
+    """
+    for line in body.splitlines()[:80]:
+        text = line.strip().lstrip(">").strip()
+        for prefix in ("**一句话简介**：", "**一句话简介**:", "一句话简介：", "一句话简介:"):
+            if text.startswith(prefix):
+                return text[len(prefix) :].strip()[:200]
+    return ""
 
 
 def parse_markdown(p: Path) -> tuple[str, str, str]:
@@ -37,21 +64,7 @@ def parse_markdown(p: Path) -> tuple[str, str, str]:
             continue
         body_lines.append(line)
     body = "\n".join(body_lines).strip()
-
-    desc = ""
-    in_code = False
-    for line in body.splitlines():
-        s = line.strip()
-        if s.startswith("```"):
-            in_code = not in_code
-            continue
-        if in_code or not s:
-            continue
-        if s[0] in "#|>-" or s.startswith("!["):
-            continue
-        desc = s[:200]
-        break
-    return title[:255], desc, body
+    return title[:255], extract_summary(body), body
 
 
 def collect(root: Path) -> list[tuple[Path, str, str, str]]:
@@ -69,6 +82,7 @@ def collect(root: Path) -> list[tuple[Path, str, str, str]]:
 async def main(args: argparse.Namespace) -> None:
     root = Path(args.dir)
     items = collect(root)
+    descriptions = load_descriptions()
     total_chars = sum(len(b) for _, _, _, b in items)
     print(f"扫描 {root}")
     print(f"待导入 {len(items)} 篇，正文合计 {total_chars/10000:.1f} 万字")
@@ -84,7 +98,9 @@ async def main(args: argparse.Namespace) -> None:
             n += 1
             slug = f"{base}-{n}"
         used.add(slug)
-        rows.append((slug, title, desc, body))
+        # 优先级：映射表 → 正文显式标记 → 标题（绝不从正文随手抓一行）
+        description = descriptions.get(slug) or desc or title[:200]
+        rows.append((slug, title, description, body))
         if args.dry_run:
             print(f"  {slug:45s} {len(body):7d} 字  {title[:30]}")
 
@@ -92,9 +108,8 @@ async def main(args: argparse.Namespace) -> None:
         print("\n[dry-run] 未写入数据库。去掉 --dry-run 才会真导入。")
         return
 
-    pool = await asyncpg.create_pool(
-        dsn=str(get_app_settings().database_url), min_size=1, max_size=2
-    )
+    settings = get_app_settings()
+    pool = await asyncpg.create_pool(dsn=str(settings.database_url), min_size=1, max_size=2)
     try:
         async with pool.acquire() as conn:
             author_id = await conn.fetchval("SELECT id FROM users WHERE username = $1", args.author)
@@ -127,13 +142,25 @@ async def main(args: argparse.Namespace) -> None:
                 "SELECT count(*) FROM articles WHERE slug = ANY($1::text[])", [r[0] for r in rows]
             )
             print(f"完成：导入/更新 {imported} 篇，articles 现有 {total} 篇")
+
+        # 列表/详情缓存里还有旧描述：清 articles:*（脚本里复用 ArticleCache，只删文章 key）
+        client = redis.Redis(
+            host=settings.redis_host,
+            port=settings.redis_port,
+            db=settings.redis_db,
+        )
+        try:
+            removed = await ArticleCache(client).invalidate_all_articles()
+            print(f"已清文章缓存 {removed} 个 key")
+        finally:
+            await client.aclose()
     finally:
         await pool.close()
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=r"D:\language\codex\学习")
+    ap.add_argument("--dir", default=r"D:/language/codex/学习")
     ap.add_argument("--author", default="TTT")
     ap.add_argument("--dry-run", action="store_true")
     asyncio.run(main(ap.parse_args()))

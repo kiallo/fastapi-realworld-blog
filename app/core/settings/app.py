@@ -51,6 +51,10 @@ class AppSettings(BaseAppSettings):
     llm_max_input_chars: int = 6000
     # ===== RAG 生成层（第 32 课新增）=====
     # 重排开关：接口不传 rerank 参数时用这个默认值。
+    # ⚠️ 别随手翻成 False：05 的越界判定把重排分数当"像不像"的尺子
+    #    （rag_escape_scope_min_score 0.10 / rag_escape_global_min_score 0.25）；
+    #    关掉后分数退回 RRF 的 0.0164，on-topic 与 off-topic 都是它，面板会全判「没讲」。
+    #    评测证明重排净收益 0（docs/rag-eval-conclusion.md）——要关，先按那份文档换尺子。
     rag_rerank_enabled: bool = True
     # 拒答阈值。0.0 = 不过滤（只拦"无命中"）。
     rag_rerank_min_score: float = 0.0  # 本机实测两组重叠，保持 0.0（第 2 层不过滤）

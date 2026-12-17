@@ -73,6 +73,11 @@ class AppSettings(BaseAppSettings):
     rag_cost_input_per_mtok: float = 0.0
     rag_cost_output_per_mtok: float = 0.0
 
+    # ===== 公网只读站（第 08 课新增）=====
+    # 学习用的演示路由（/api/cache、/api/tasks、/api/ws、/api/demo）。
+    # 公网部署时在 .env 里设 false：它们没有业务价值，其中 /api/cache/clear 还会 flushdb
+    demo_routes_enabled: bool = True
+
     # ===== 日志配置 =====
     logging_level: int = logging.INFO
     loggers: tuple[str, ...] = ("uvicorn", "uvicorn.error", "uvicorn.access")

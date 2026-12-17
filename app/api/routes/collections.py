@@ -2,7 +2,9 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.api.dependencies.authentication import get_current_user_authorizer
 from app.api.dependencies.database import get_connection_from_pool
+from app.models.domain.users import User
 from app.models.schemas.rwschema import RWSchema
 
 router = APIRouter(prefix="/collections", tags=["collections"])
@@ -40,16 +42,21 @@ class CollectionDetailInResponse(RWSchema):
 
 @router.get("", response_model=CollectionsListInResponse, name="collections:list")
 async def list_collections(
+    user: Optional[User] = Depends(get_current_user_authorizer(required=False)),
     conn=Depends(get_connection_from_pool),
 ) -> CollectionsListInResponse:
-    """四个系列 + 各自的篇数（公开只读）"""
-    rows = await conn.fetch("""
+    """四个系列 + 各自的篇数（匿名只数公开文章）"""
+    rows = await conn.fetch(
+        """
         SELECT c.slug, c.title, c.intro, c.ord, count(a.id) AS lesson_count
         FROM collections c
-        LEFT JOIN articles a ON a.collection_id = c.id
+        LEFT JOIN articles a
+               ON a.collection_id = c.id AND ($1::boolean OR a.is_public)
         GROUP BY c.id
         ORDER BY c.ord
-        """)
+        """,
+        user is not None,
+    )
     return CollectionsListInResponse(
         collections=[
             CollectionForResponse(
@@ -67,9 +74,10 @@ async def list_collections(
 @router.get("/{slug}", response_model=CollectionDetailInResponse, name="collections:get")
 async def get_collection(
     slug: str,
+    user: Optional[User] = Depends(get_current_user_authorizer(required=False)),
     conn=Depends(get_connection_from_pool),
 ) -> CollectionDetailInResponse:
-    """一个系列 + 按课号排好的课表（复盘排在最后）"""
+    """一个系列 + 按课号排好的课表（复盘排在最后；匿名只列公开文章）"""
     row = await conn.fetchrow(
         "SELECT id, slug, title, intro, ord FROM collections WHERE slug = $1",
         slug,
@@ -81,10 +89,11 @@ async def get_collection(
         """
         SELECT slug, title, description, lesson_no, lesson_sub
         FROM articles
-        WHERE collection_id = $1
+        WHERE collection_id = $1 AND ($2::boolean OR is_public)
         ORDER BY lesson_no, lesson_sub, slug
         """,
         row["id"],
+        user is not None,
     )
     return CollectionDetailInResponse(
         collection=CollectionForResponse(

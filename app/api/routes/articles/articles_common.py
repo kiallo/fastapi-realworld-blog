@@ -126,18 +126,20 @@ class NeighborsOut(RWSchema):
 @router.get("/{slug}/neighbors", response_model=NeighborsOut, name="articles:neighbors")
 async def get_neighbors(
     slug: str,
+    user: Optional[User] = Depends(get_current_user_authorizer(required=False)),
     conn=Depends(get_connection_from_pool),
 ) -> NeighborsOut:
-    """当前文章在系列里的位置与前后课（匿名可读）
+    """当前文章在系列里的位置与前后课（匿名看不到私密文章）
 
     不在任何系列里的文章（种子、测试残留）返回四个 null，
     前端据此不渲染"上一课/下一课"，不当作错误。
     """
+    include_private = user is not None
     me = await conn.fetchrow(
-        "SELECT collection_id FROM articles WHERE slug = $1",
+        "SELECT collection_id, is_public FROM articles WHERE slug = $1",
         slug,
     )
-    if me is None:
+    if me is None or (not me["is_public"] and not include_private):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="文章不存在")
     if me["collection_id"] is None:
         return NeighborsOut()
@@ -150,10 +152,11 @@ async def get_neighbors(
         """
         SELECT slug, title, lesson_no, lesson_sub
         FROM articles
-        WHERE collection_id = $1
+        WHERE collection_id = $1 AND ($2::boolean OR is_public)
         ORDER BY lesson_no, lesson_sub, slug
         """,
         me["collection_id"],
+        include_private,
     )
 
     # 复盘文档没有课号，不参与"上一课/下一课"的串行

@@ -4,13 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.api.dependencies.authentication import get_current_user_authorizer
 from app.api.dependencies.database import get_connection_from_pool
 from app.core.settings.app import AppSettings
 from app.services.rag.answer import get_answer_service
 from app.services.rag.escape import plan_escape
 from app.services.rag.retriever import Retriever
 
-router = APIRouter()
+# ★ 能力层（第 08 课）：问答是花钱的能力，三个接口全部要求登录（匿名 401）
+router = APIRouter(dependencies=[Depends(get_current_user_authorizer())])
 
 # 三条流（正常作答 / 指路 / 拒答）共用同一组响应头
 STREAM_HEADERS = {

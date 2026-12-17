@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncGenerator
 
 import asyncpg
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -130,6 +133,25 @@ def get_application() -> FastAPI:
 
     # ⑥ 挂载路由
     application.include_router(api_router)
+
+    # ⑥.5 托管前端构建产物（第 08 课）：公网只开 18000 一个端口，一条隧道就够
+    if settings.frontend_dist_dir:
+        dist = Path(settings.frontend_dist_dir)
+        if (dist / "index.html").is_file():
+            assets = dist / "assets"
+            if assets.is_dir():
+                application.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+            @application.get("/{full_path:path}", include_in_schema=False)
+            async def serve_spa(full_path: str) -> FileResponse:
+                # /api、/docs、/metrics 有各自的路由；没匹配到就是真 404，不能回 index.html
+                first = full_path.split("/", 1)[0]
+                if first in {"api", "docs", "redoc", "openapi.json", "metrics"}:
+                    raise HTTPException(status_code=404, detail="Not Found")
+                candidate = (dist / full_path).resolve()
+                if full_path and candidate.is_file() and dist.resolve() in candidate.parents:
+                    return FileResponse(candidate)
+                return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 
     # ⑦ 注册异常处理器
     application.add_exception_handler(StarletteHTTPException, http_error_handler)  # type: ignore

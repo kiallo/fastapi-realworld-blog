@@ -1,7 +1,7 @@
 -- name: get_article_by_slug^
 -- 根据 slug 获取文章
 SELECT a.id, a.slug, a.title, a.description, a.body,
-       a.created_at, a.updated_at,
+       a.created_at, a.updated_at, a.is_public,
        (SELECT username FROM users WHERE id = a.author_id) AS author_username
 FROM articles a
 WHERE a.slug = :slug;
@@ -44,16 +44,23 @@ WHERE slug = :slug
 
 -- name: get_articles_for_feed
 -- 获取关注用户的文章 Feed
-SELECT a.id,
-       a.slug,
-       a.title,
-       a.description,
-       a.body,
-       a.created_at,
-       a.updated_at,
-       (SELECT username FROM users WHERE id = a.author_id) AS author_username
+SELECT
+    a.id,
+    a.slug,
+    a.title,
+    a.description,
+    a.body,
+    a.created_at,
+    a.updated_at,
+    a.is_public,
+    (
+        SELECT username
+        FROM users
+        WHERE
+            id = a.author_id
+    ) AS author_username
 FROM articles a
-         INNER JOIN followers f ON
+    INNER JOIN followers f ON
         f.following_id = a.author_id
         AND f.follower_id = (SELECT id FROM users WHERE username = :follower_username)
 ORDER BY a.created_at DESC

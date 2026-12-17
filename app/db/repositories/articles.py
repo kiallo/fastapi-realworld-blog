@@ -187,6 +187,10 @@ class ArticlesRepository(BaseRepository):
                 & (favorites.user_id == fav_subquery)  # type: ignore
             )
 
+        # ★ 内容层（第 08 课）：匿名只返回公开文章；登录用户（requested_user 非空）看全部
+        if requested_user is None:
+            query = query.where(articles_table.is_public == True)
+
         # 分页
         param_idx += 1
         query_params.append(limit)
@@ -340,6 +344,8 @@ class ArticlesRepository(BaseRepository):
                     favorited=row["slug"] in favorited_slugs,
                     created_at=row["created_at"],
                     updated_at=row["updated_at"],
+                    # 旧测试的 mock 行没有这个字段 → 默认公开
+                    is_public=row.get("is_public", True),
                 )
             )
         return articles

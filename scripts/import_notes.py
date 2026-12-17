@@ -11,6 +11,7 @@
   其次取正文里显式的 `> **一句话简介**：...`；都没有就用标题兜底
 - slug 由文件名拼音化生成；若冲突，追加 -2/-3
 - 已存在同 slug 则更新标题/描述/正文（幂等，可反复跑）
++ 标签读 data/article_tags.json（{slug: [tag, ...]}），写 tags 与 articles_to_tags；文件不存在则跳过
 """
 
 import argparse
@@ -30,6 +31,15 @@ from app.core.config import get_app_settings  # noqa: E402
 
 SKIP_PARTS = ("00_学习路线", "项目改造")  # 目录索引类文件，不是知识内容
 DESCRIPTIONS_PATH = Path(__file__).resolve().parents[1] / "data" / "article_descriptions.json"
+TAGS_PATH = Path(__file__).resolve().parents[1] / "data" / "article_tags.json"
+
+
+def load_tags() -> dict[str, list[str]]:
+    """按 slug 配好的文章标签；文件不存在就返回空字典（不报错）。"""
+    if not TAGS_PATH.is_file():
+        return {}
+    data = json.loads(TAGS_PATH.read_text(encoding="utf-8"))
+    return {str(k): [str(t) for t in v] for k, v in data.items()}
 
 
 def load_descriptions() -> dict[str, str]:
@@ -83,6 +93,7 @@ async def main(args: argparse.Namespace) -> None:
     root = Path(args.dir)
     items = collect(root)
     descriptions = load_descriptions()
+    tags_map = load_tags()
     total_chars = sum(len(b) for _, _, _, b in items)
     print(f"扫描 {root}")
     print(f"待导入 {len(items)} 篇，正文合计 {total_chars/10000:.1f} 万字")
@@ -120,8 +131,15 @@ async def main(args: argparse.Namespace) -> None:
                 )
 
             async with conn.transaction():
-                for slug, title, desc, body in rows:
+                # 1) 先把映射里的标签补进 tags（一次全建，ON CONFLICT 幂等）
+                for tag in sorted({t for tags in tags_map.values() for t in tags}):
                     await conn.execute(
+                        "INSERT INTO tags (tag) VALUES ($1) ON CONFLICT (tag) DO NOTHING",
+                        tag,
+                    )
+                # 2) 逐篇 upsert，顺手写文章-标签关联
+                for slug, title, desc, body in rows:
+                    article_id = await conn.fetchval(
                         """
                         INSERT INTO articles (slug, title, description, body, author_id)
                         VALUES ($1, $2, $3, $4, $5)
@@ -130,6 +148,7 @@ async def main(args: argparse.Namespace) -> None:
                             description = EXCLUDED.description,
                             body = EXCLUDED.body,
                             updated_at = now()
+                        RETURNING id
                         """,
                         slug,
                         title,
@@ -137,6 +156,16 @@ async def main(args: argparse.Namespace) -> None:
                         body,
                         author_id,
                     )
+                    for tag in tags_map.get(slug, []):
+                        await conn.execute(
+                            """
+                            INSERT INTO articles_to_tags (article_id, tag)
+                            VALUES ($1, $2)
+                            ON CONFLICT (article_id, tag) DO NOTHING
+                            """,
+                            article_id,
+                            tag,
+                        )
             total = await conn.fetchval("SELECT count(*) FROM articles")
             imported = await conn.fetchval(
                 "SELECT count(*) FROM articles WHERE slug = ANY($1::text[])", [r[0] for r in rows]

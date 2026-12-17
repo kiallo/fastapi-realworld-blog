@@ -61,7 +61,11 @@ async def get_article_by_slug_from_path(
             try:
                 # 用 Article(**cached) 反序列化：字段对不上会抛，
                 # 比"静默返回半个对象"安全。
-                return Article(**cached)
+                article = Article(**cached)
+                # ★ 内容层（第 08 课）：旧缓存没有 is_public 字段 → 当未命中；
+                #   私密文章（False）也不能放行给匿名
+                if cached.get("is_public") is True:
+                    return article
             except Exception as e:
                 # 缓存里的结构变了（比如刚加过字段）→ 当成未命中，别让整个接口 500
                 logger.warning(f"详情缓存结构不兼容，忽略: {e}")
@@ -72,6 +76,11 @@ async def get_article_by_slug_from_path(
             requested_user=requested_user,
         )
     except Exception:
+        raise HTTPException(404, detail=f"文章 {slug} 不存在")
+
+    # ★ 内容层（第 08 课）：匿名看不到私密文章。用 404 不用 403——
+    #   403 等于告诉对方"这篇存在，只是你没权限"
+    if not article.is_public and requested_user is None:
         raise HTTPException(404, detail=f"文章 {slug} 不存在")
 
     if requested_user is None:

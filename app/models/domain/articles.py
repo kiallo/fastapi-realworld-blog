@@ -16,6 +16,8 @@ class Article(IDModelMixin, DateTimeModelMixin, RWModel):
     author: "Profile"  # 前向引用，定义在 profiles.py 中
     favorited: bool = False
     favorites_count: int = 0
+    # 内容层开关：False = 仅登录可见（匿名 404）。默认 True，兼容旧缓存/旧测试数据
+    is_public: bool = True
 
 
 # 解决循环引用

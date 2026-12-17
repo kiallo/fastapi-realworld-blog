@@ -78,6 +78,10 @@ class AppSettings(BaseAppSettings):
     # 公网部署时在 .env 里设 false：它们没有业务价值，其中 /api/cache/clear 还会 flushdb
     demo_routes_enabled: bool = True
 
+    # 前端 `npm run build` 的产物目录（vite 的 dist）。留空 = 不托管前端。
+    # 配了之后：/api 等后端路由不变，/assets 走静态文件，其余 GET 回 index.html（SPA）
+    frontend_dist_dir: Optional[str] = None
+
     # ===== 日志配置 =====
     logging_level: int = logging.INFO
     loggers: tuple[str, ...] = ("uvicorn", "uvicorn.error", "uvicorn.access")

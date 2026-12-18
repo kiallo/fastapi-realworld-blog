@@ -1,18 +1,27 @@
 from typing import AsyncIterator, Literal, Optional, cast
 
+import redis.asyncio as redis
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.dependencies.authentication import get_current_user_authorizer
 from app.api.dependencies.database import get_connection_from_pool
+from app.core.dependencies import get_redis
 from app.core.settings.app import AppSettings
 from app.services.rag.answer import get_answer_service
 from app.services.rag.escape import plan_escape
+from app.services.rag.guard import consume_daily_budget, rate_limit_dependency
 from app.services.rag.retriever import Retriever
 
 # ★ 能力层（第 08 课）：问答是花钱的能力，三个接口全部要求登录（匿名 401）
-router = APIRouter(dependencies=[Depends(get_current_user_authorizer())])
+# ★ 兜底（第 09 课）：登录门之后按 IP 限流（429）；两个 answer 接口另扣全站日预算（503）
+router = APIRouter(
+    dependencies=[
+        Depends(get_current_user_authorizer()),
+        Depends(rate_limit_dependency),
+    ]
+)
 
 # 三条流（正常作答 / 指路 / 拒答）共用同一组响应头
 STREAM_HEADERS = {
@@ -112,11 +121,13 @@ class AnswerOut(BaseModel):
 async def rag_answer(
     payload: AnswerIn,
     request: Request,
+    redis_client: redis.Redis = Depends(get_redis),
     conn=Depends(get_connection_from_pool),
 ) -> AnswerOut:
     await ensure_scope_exists(conn, payload.scope)
     """问答：检索 → 重排 → 生成 → 引用校验 → 拒答（同步 JSON）。"""
     settings = cast(AppSettings, request.app.state.settings)
+    await consume_daily_budget(redis_client, quota=settings.rag_daily_quota)
     service = get_answer_service(request)
     use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
 
@@ -151,6 +162,7 @@ async def rag_answer(
 async def rag_answer_stream(
     payload: AnswerIn,
     request: Request,
+    redis_client: redis.Redis = Depends(get_redis),
     conn=Depends(get_connection_from_pool),
 ) -> StreamingResponse:
     await ensure_scope_exists(conn, payload.scope)
@@ -167,6 +179,7 @@ async def rag_answer_stream(
         data: {"refused": false}
     """
     settings = cast(AppSettings, request.app.state.settings)
+    await consume_daily_budget(redis_client, quota=settings.rag_daily_quota)
     service = get_answer_service(request)
     use_rerank = settings.rag_rerank_enabled if payload.rerank is None else payload.rerank
 

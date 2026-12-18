@@ -15,4 +15,5 @@ async def http_error_handler(
     return JSONResponse(
         status_code=exc.status_code,
         content={"errors": {"body": [exc.detail]}},
+        headers=exc.headers,
     )

@@ -73,6 +73,12 @@ class AppSettings(BaseAppSettings):
     rag_cost_input_per_mtok: float = 0.0
     rag_cost_output_per_mtok: float = 0.0
 
+    # ===== 问答兜底（第 09 课新增）=====
+    # 每个 IP 每分钟最多问多少次（三个 RAG 接口共用一个桶）；0 = 不限流
+    rag_rate_limit_per_minute: int = 10
+    # 全站每天最多进门生成多少次（/rag/answer 与 /rag/answer/stream）；0 = 不限额
+    rag_daily_quota: int = 200
+
     # ===== 公网只读站（第 08 课新增）=====
     # 学习用的演示路由（/api/cache、/api/tasks、/api/ws、/api/demo）。
     # 公网部署时在 .env 里设 false：它们没有业务价值，其中 /api/cache/clear 还会 flushdb

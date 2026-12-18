@@ -44,18 +44,21 @@ async def main() -> None:
         async with pool.acquire() as conn:
             retriever = Retriever(conn)
             for item in questions:
-                hits = await retriever.search(
-                    item["q"], top_k=RERANK_ARTICLES, rerank=False
-                )
+                hits = await retriever.search(item["q"], top_k=RERANK_ARTICLES, rerank=False)
                 counts.append(len({h.slug for h in hits}))
                 docs.append(len(hits))
     finally:
         await pool.close()
 
     counts.sort()
-    print(f"RECALL_CHUNKS={RECALL_CHUNKS} RERANK_ARTICLES={RERANK_ARTICLES} 每篇{CHUNKS_PER_ARTICLE}块")
-    print(f"每题进重排：最少 {counts[0]} 篇 | 中位 {statistics.median(counts)} | 最多 {counts[-1]} 篇")
+    print(
+        f"RECALL_CHUNKS={RECALL_CHUNKS} RERANK_ARTICLES={RERANK_ARTICLES} 每篇{CHUNKS_PER_ARTICLE}块"
+    )
+    print(
+        f"每题进重排：最少 {counts[0]} 篇 | 中位 {statistics.median(counts)} | 最多 {counts[-1]} 篇"
+    )
     print(f"平均 {statistics.mean(counts):.1f} 篇 / {statistics.mean(docs):.1f} 条")
 
+
 if __name__ == "__main__":
-    asyncio.run(main()) 
+    asyncio.run(main())

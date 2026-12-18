@@ -37,9 +37,7 @@ def load_questions(limit: int) -> list[dict]:
     return items[:limit] if limit else items
 
 
-async def score(
-    conn, questions: list[dict], limit: int, top_k: int
-) -> tuple[float, float, float]:
+async def score(conn, questions: list[dict], limit: int, top_k: int) -> tuple[float, float, float]:
     R.RERANK_MAX_CHARS = limit  # ★ 换档：模块级名字在调用时才查，立即生效
     retriever = R.Retriever(conn)
     hit_k = hit_30 = 0

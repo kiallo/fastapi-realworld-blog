@@ -1,9 +1,9 @@
 """把文章标成公开 / 仅登录可见（内容层开关）。
 
 用法：
-    poetry run python scripts/set_visibility.py --private 30-shou-kou-yu-biao-da
-    poetry run python scripts/set_visibility.py --public 30-shou-kou-yu-biao-da
-    poetry run python scripts/set_visibility.py --private slug-a slug-b
+    poetry run python scripts/data/set_visibility.py --private 30-shou-kou-yu-biao-da
+    poetry run python scripts/data/set_visibility.py --public 30-shou-kou-yu-biao-da
+    poetry run python scripts/data/set_visibility.py --private slug-a slug-b
 
 ★ 为什么用脚本而不是直接 UPDATE：改完要清 articles:* 缓存。
   列表缓存 5 分钟、详情缓存 10 分钟——不清的话，标了私密还能从缓存里被匿名看到。
@@ -17,7 +17,7 @@ from pathlib import Path
 import asyncpg
 import redis.asyncio as redis
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.core.cache import ArticleCache  # noqa: E402
 from app.core.config import get_app_settings  # noqa: E402

@@ -5,7 +5,7 @@
   - 句子分几乎一样 → 不是粒度问题，是问法和用词的差距（改写/换模型的问题）
 
 用法：
-    poetry run python scripts/rag_probe_granularity.py
+    poetry run python scripts/rag/probe/rag_probe_granularity.py
 """
 
 import asyncio
@@ -17,13 +17,13 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.embedding import embed_query, embed_texts  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 
 # 按中英文句末标点和换行切；太短的碎片（"如下："）丢掉，它们单独没有语义。
 SENTENCE_SPLIT = re.compile(r"[。！？!?\n]+")

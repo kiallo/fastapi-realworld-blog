@@ -1,8 +1,8 @@
 """单篇检索探针：先复现"配额把单篇压成 1 块"，再验证改动后的效果。
 
 用法：
-    poetry run python scripts/rag_scope_probe.py
-    poetry run python scripts/rag_scope_probe.py --slug 35-ragzhong-pai-gui-yin --q "重排喂多少字"
+    poetry run python scripts/rag/probe/rag_scope_probe.py
+    poetry run python scripts/rag/probe/rag_scope_probe.py --slug 35-ragzhong-pai-gui-yin --q "重排喂多少字"
 """
 
 import argparse
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import (  # noqa: E402
@@ -36,7 +36,7 @@ async def main(slug: str, query: str) -> None:
             mine = sum(1 for c in chunks.values() if c["slug"] == slug)
             print(f"全库 {len(chunks)} 块；{slug} 占 {mine} 块")
             if not mine:
-                print("这一篇没有块——先跑 scripts/rag_index.py")
+                print("这一篇没有块——先跑 scripts/rag/rag_index.py")
                 return
 
             vec = await retriever._vector_recall(query, 30)

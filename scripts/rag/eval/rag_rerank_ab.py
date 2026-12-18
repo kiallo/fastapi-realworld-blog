@@ -1,6 +1,6 @@
 """重排 A/B：固定同一批候选，只换喂进去的文本，看指标怎么变。
 
-用法：poetry run python scripts/rag_rerank_ab.py
+用法：poetry run python scripts/rag/eval/rag_rerank_ab.py
 输出四行：不重排 / 原始 content / 清洗 / 清洗+截断 的 Recall@5 与 MRR@10。
 """
 
@@ -11,14 +11,14 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.chunking import to_embed_text  # noqa: E402
 from app.services.rag.rerank import rerank_scores  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 PROBE_K = 30
 MAX_CHARS = 280
 

@@ -1,8 +1,8 @@
 """检索冒烟：不启服务，直接跑一次混合检索。
 
 用法：
-    poetry run python scripts/rag_smoke.py "JWT 怎么撤销"
-    poetry run python scripts/rag_smoke.py "P95 没降说明什么" 3
+    poetry run python scripts/rag/rag_smoke.py "JWT 怎么撤销"
+    poetry run python scripts/rag/rag_smoke.py "P95 没降说明什么" 3
 """
 
 import argparse
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402

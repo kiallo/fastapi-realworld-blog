@@ -1,7 +1,7 @@
 """一条命令打出 RAG 检索层的关键数字。
 
 用法：
-    poetry run python scripts/rag_report.py
+    poetry run python scripts/rag/eval/rag_report.py
 
 面试时可现场跑：40 秒出结果，配置和指标一起打，避免"数字离开配置"。
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag import retriever as R  # noqa: E402
@@ -21,7 +21,7 @@ from app.services.rag.chunking import MAX_CHARS  # noqa: E402
 from app.services.rag.embedding import MODEL_NAME  # noqa: E402
 from app.services.rag.rerank import DEFAULT_MODEL  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 PROBE_K = 30
 TOPK = 5
 

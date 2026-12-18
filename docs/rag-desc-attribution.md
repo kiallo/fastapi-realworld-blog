@@ -1,6 +1,6 @@
 # 描述题召回 0.529：归因
 
-2026-12-06 实测。数据来自 `scripts/rag_probe_route.py`、`rag_probe_cosine.py`、
+2026-12-06 实测。数据来自 `scripts/rag/probe/rag_probe_route.py`、`rag_probe_cosine.py`、
 `rag_probe_granularity.py` 三个只读探针，85 道单轮题（legacy 51 / term 17 / desc 17）。
 
 ## 一句话

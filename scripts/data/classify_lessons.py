@@ -1,8 +1,8 @@
 """把 articles 归位到系列：按 slug 前缀写 collection_id / lesson_no / lesson_sub。
 
 用法：
-    poetry run python scripts/classify_lessons.py --dry-run    # 只看不写
-    poetry run python scripts/classify_lessons.py              # 真写
+    poetry run python scripts/data/classify_lessons.py --dry-run    # 只看不写
+    poetry run python scripts/data/classify_lessons.py              # 真写
 
 幂等：每次都按 slug 重算一遍，跑多少遍结果都一样。
 以后每导入一批新教案，重跑一次即可。
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.core.config import get_app_settings  # noqa: E402
 

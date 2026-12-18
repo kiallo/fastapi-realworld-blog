@@ -23,7 +23,7 @@
 - 51 道题，全部来自本项目的技术文档（教案本身）
 - 每题标注 `gold_slugs`：正确答案是哪几篇文章
 - 三个指标：Recall@5（找得到吗）、Recall@30（候选里有吗，天花板）、MRR@10（排得准吗）
-- 复现：`poetry run python scripts/rag_eval.py --rerank`
+- 复现：`poetry run python scripts/rag/eval/rag_eval.py --rerank`
 
 ## 4. 结果
 

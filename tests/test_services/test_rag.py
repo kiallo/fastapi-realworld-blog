@@ -153,7 +153,7 @@ def test_rerank_text_truncates_and_strips_fences():
     assert len(text) <= RERANK_MAX_CHARS, f"超了上限：{len(text)} > {RERANK_MAX_CHARS}"
 
 
-# 重排模型 → 实测可见字数（scripts/rerank_window_probe.py 量的，字符口径）。
+# 重排模型 → 实测可见字数（scripts/rag/probe/rerank_window_probe.py 量的，字符口径）。
 # 换模型或换填充文本都要重测再填：上限设到模型看不见的地方 = 静默截断 = 白喂。
 RERANK_CHAR_CAPACITY = {
     "BAAI/bge-reranker-base": 780,

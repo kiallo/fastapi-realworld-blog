@@ -14,7 +14,7 @@
 ├── data/               # 数据（data/eval/ 下是 120 题 RAG 评测集）
 ├── demos/              # 学习/演示与压测脚本
 ├── docs/               # 说明文档（压测报告、RAG 报告、归因）
-├── scripts/            # 运维命令 + RAG 建索引/评测脚本
+├── scripts/            # 脚本（分类索引 scripts/README.md）：dev / data / rag / load
 ├── tests/              # 测试代码
 ├── .dockerignore
 ├── .env.example             # 开发环境变量模板
@@ -239,7 +239,7 @@ $env:APP_ENV="test"
 | 目录       | 作用                                                                                                                                                                                                                        |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `demos/`   | 学习与演练脚本：`demo_week1_review.py`（第一周综合复习）、`demo_session.py`（Redis 会话演示）、`demo_bench_articles.py`（文章列表并发压测）、`demo_project_health.py`（组件健康检查）、`test_redis.py`、`test_websocket.py` |
-| `scripts/` | 两类：① 命令 —— `test`（跑 pytest）、`format`（格式化）、`run_dev.bat`（带 `--reload` 启动）；② **RAG 工具链** —— `rag_index.py`（建块索引）、`rag_eval.py`（分层评测）、`rag_multi_eval.py`（多轮两列对比）、`rag_refusal_eval.py`（拒答）、`eval_check.py`（校验题库）、`rag_probe_{route,cosine,granularity}.py`（归因探针），以及 `rag_smoke/rag_report/rag_chat_check` 等验收脚本 |
+| `scripts/` | 按用途分目录（索引见 `scripts/README.md`）：`dev/`（`test` / `format` / `run_dev.bat`）；`data/`（`import_notes` / `classify_lessons` / `backfill_tags` / `set_visibility`）；`rag/`（`rag_index.py` 建块索引、`rag_smoke.py` 冒烟；`rag/eval/` 评测与报告：`rag_eval` / `rag_eval_matrix` / `rag_multi_eval` / `rag_refusal_eval` / `eval_check` / `rag_report` / `rag_rerank_ab` / `rag_rerank_sweep`；`rag/probe/` 归因探针与体检 10 个：`rag_probe_{route,cosine,granularity}` 等）；`load/`（k6 压测 + results） |
 | `.github/` | GitHub Actions：`workflows/lint.yml`（代码风格检查）、`workflows/tests.yml`（测试）                                                                                                                                         |
 | `.vscode/` | 编辑器配置（调试/解释器设置）                                                                                                                                                                                               |
 
@@ -350,7 +350,7 @@ $env:APP_ENV="test"
 ### 2026-12-06
 
 - **RAG 评测体系**：题库 51 → **120 题**（单轮 85 / 多轮 20 / 拒答 15），按 `type` 分层统计，
-  `legacy` 51 题保持原样以保证与历史指标同口径；新增 `scripts/eval_check.py` 校验题库。
+  `legacy` 51 题保持原样以保证与历史指标同口径；新增 `scripts/rag/eval/eval_check.py` 校验题库。
 - **多轮**：`services/rag/rewrite.py` 指代消解 + `prompt.py` 历史双预算裁剪（6 轮 / 2000 字）。
 - **指标**：单轮 0.824（legacy 0.882 / term 0.941 / desc 0.529）；多轮 0.500→1.000；拒答 15/15。
 - **归因**：三个只读探针（`rag_probe_route/cosine/granularity`）定位描述题短板；双层索引实验

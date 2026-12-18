@@ -4,15 +4,15 @@
 分数突然掉到地板，说明答案被挤出了窗口。指数扩 + 二分夹，十几秒出结果。
 
 用法：
-    poetry run python scripts/rerank_window_probe.py
-    poetry run python scripts/rerank_window_probe.py --model BAAI/bge-reranker-v2-m3-int8
+    poetry run python scripts/rag/probe/rerank_window_probe.py
+    poetry run python scripts/rag/probe/rerank_window_probe.py --model BAAI/bge-reranker-v2-m3-int8
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.services.rag.rerank import DEFAULT_MODEL, rerank_scores  # noqa: E402
 

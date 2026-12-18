@@ -1,8 +1,8 @@
 """打印"这一篇讲没讲"的分数分布，以及第二跳会指到哪一课。
 
 用法：
-    poetry run python scripts/rag_escape_probe.py
-    poetry run python scripts/rag_escape_probe.py --slug 31-ragjian-suo-ceng --topk 5
+    poetry run python scripts/rag/probe/rag_escape_probe.py
+    poetry run python scripts/rag/probe/rag_escape_probe.py --slug 31-ragjian-suo-ceng --topk 5
 
 ★ 为什么要有这个探针：阈值（0.10 / 0.25）不是拍出来的，是从这张表里挑空档挑出来的。
   换一张索引、换一个重排模型，这张表就得重打一遍。
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.escape import find_elsewhere, needs_escape  # noqa: E402

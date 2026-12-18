@@ -4,7 +4,7 @@
 只会让那道题永远 MISS——你会以为是检索不行，其实是题写错了。
 
 用法：
-    poetry run python scripts/eval_check.py
+    poetry run python scripts/rag/eval/eval_check.py
 
 退出码 0 = 三份文件都合法；1 = 有问题，按提示改完再跑评测。
 """
@@ -16,11 +16,11 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 
-EVAL_DIR = Path(__file__).resolve().parents[1] / "data" / "eval"
+EVAL_DIR = Path(__file__).resolve().parents[3] / "data" / "eval"
 SINGLE = EVAL_DIR / "questions.jsonl"
 MULTI = EVAL_DIR / "questions_multi.jsonl"
 NONE = EVAL_DIR / "questions_none.jsonl"

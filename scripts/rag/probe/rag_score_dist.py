@@ -3,7 +3,7 @@
 用途：给 rag_rerank_min_score 定一个来自数据的值，而不是拍一个 0.4。
 
 用法：
-    poetry run python scripts/rag_score_dist.py
+    poetry run python scripts/rag/probe/rag_score_dist.py
 """
 
 import asyncio
@@ -13,12 +13,12 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 
 
 def percentile(values: list[float], p: float) -> float:

@@ -1,6 +1,6 @@
 # 评测收口：81 题四组对比 —— 该关重排，但现在还不能关
 
-> 2026-12-15 · 复现：`poetry run python scripts/rag_eval_matrix.py`
+> 2026-12-15 · 复现：`poetry run python scripts/rag/eval/rag_eval_matrix.py`
 
 ## 一句话
 
@@ -51,7 +51,7 @@ B `0.920 / 0.833 / 1.000`；C `0.920 / 1.000 / 1.000`；D `1.000 / 1.000 / 1.000
 - `MIN_TIME_SAVING = 0.30`：且平均耗时低 ≥ 30%
 - 触发：**丢 0 题、捡回 2 题、净掉 −2；775 → 20 ms（低 97%）** → **关掉单篇重排**
 
-## 交叉验证：85 题不重排（`poetry run python scripts/rag_eval.py`）
+## 交叉验证：85 题不重排（`poetry run python scripts/rag/eval/rag_eval.py`）
 
 | 配置 | R@5 | R@30 | MRR@10 |
 |---|---|---|---|
@@ -65,7 +65,7 @@ B `0.920 / 0.833 / 1.000`；C `0.920 / 1.000 / 1.000`；D `1.000 / 1.000 / 1.000
 
 1. **换尺子**：给 scoped 判定一个不依赖重排的信号（候选：向量余弦——`Hit.score` 现在开重排是重排分、
    关重排是 RRF 分，**两把不同单位的尺子共用同一个字段**，这本身就该修）。
-2. **重标阈值**：`scripts/rag_escape_probe.py` 用新信号重跑 8 个样本，在空档里取
+2. **重标阈值**：`scripts/rag/probe/rag_escape_probe.py` 用新信号重跑 8 个样本，在空档里取
    `rag_escape_scope_min_score` / `rag_escape_global_min_score`（现在是按重排分量出的 0.10 / 0.25）。
 3. **回归**：05 的 6 条判据（Grafana→27 课 / RRF 作答 / K8s 全库无 / 32 课 no_index / 换文章清空 / `/ask`）
    + 85 题（不重排 0.824 已知）+ 165 个测试。

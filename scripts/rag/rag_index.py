@@ -1,8 +1,8 @@
 """把 articles 表里的文章切块、向量化、写入 rag_chunks。
 
 用法：
-    poetry run python scripts/rag_index.py            # 全量重建
-    poetry run python scripts/rag_index.py --limit 5  # 只跑 5 篇
+    poetry run python scripts/rag/rag_index.py            # 全量重建
+    poetry run python scripts/rag/rag_index.py --limit 5  # 只跑 5 篇
 """
 
 import argparse
@@ -13,7 +13,7 @@ from pathlib import Path
 import asyncpg
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.chunking import chunk_many, tokenize  # noqa: E402

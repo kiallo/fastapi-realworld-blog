@@ -7,7 +7,7 @@ B 段（不花钱）：单轮题只跑 `_precheck` 的两条规则，看会不�
 **发生在调模型之前**。85 题全调一遍要 ¥0.4，而这一步要验的恰好就是不花钱的那两层。
 
 用法：
-    poetry run python scripts/rag_refusal_eval.py
+    poetry run python scripts/rag/eval/rag_refusal_eval.py
 """
 
 import asyncio
@@ -17,13 +17,13 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.answer import build_answer_service  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-EVAL_DIR = Path(__file__).resolve().parents[1] / "data" / "eval"
+EVAL_DIR = Path(__file__).resolve().parents[3] / "data" / "eval"
 NONE = EVAL_DIR / "questions_none.jsonl"
 SINGLE = EVAL_DIR / "questions.jsonl"
 TOPK = 5

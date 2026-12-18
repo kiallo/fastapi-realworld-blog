@@ -56,10 +56,10 @@ KEYWORD_ENABLED = True
 # 喂给交叉编码器的字符上限。
 #
 # ⚠️ 这里曾写着"窗口只有 512 token，中文 400+ 字会被截掉尾部"——那是推断，没量过。
-# 35 课用 scripts/rerank_window_probe.py 量了：512 token 实际能装约 800 汉字，
+# 35 课用 scripts/rag/probe/rerank_window_probe.py 量了：512 token 实际能装约 800 汉字，
 # 600 字的块整块都塞得进去。所以 280 不是"装不下"，是"喂多少最准"。
 #
-# 本机 51 题扫过三档（scripts/rag_rerank_sweep.py，jina 768 + 块 600）：
+# 本机 51 题扫过三档（scripts/rag/eval/rag_rerank_sweep.py，jina 768 + 块 600）：
 #   280 → MRR 0.642 | 400 → 0.630 | 600 → 0.632
 # 放大反而降，因为块变长稀释了分数，不是末尾被截掉。
 # 换块大小或换重排模型都要重扫，别直接搬这个数。

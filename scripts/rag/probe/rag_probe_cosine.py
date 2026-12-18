@@ -9,7 +9,7 @@
 如果 cos_gold 不低、只是被别的块压住，那是竞争问题，不是模型问题。
 
 用法：
-    poetry run python scripts/rag_probe_cosine.py
+    poetry run python scripts/rag/probe/rag_probe_cosine.py
 """
 
 import asyncio
@@ -20,12 +20,12 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 
 
 def load() -> list[dict]:

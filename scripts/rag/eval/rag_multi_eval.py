@@ -2,7 +2,7 @@
 
 这是第 39 课留下的缺口——那课证明了改写能救回召回，但没量化。
 用法：
-    poetry run python scripts/rag_multi_eval.py
+    poetry run python scripts/rag/eval/rag_multi_eval.py
 
 需要 LLM_API_KEY（每题调一次改写）和库里的 3642 块索引。20 题约 40 秒。
 """
@@ -14,13 +14,13 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.answer import build_answer_service  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions_multi.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions_multi.jsonl"
 PROBE_K = 30
 TOPK = 5
 

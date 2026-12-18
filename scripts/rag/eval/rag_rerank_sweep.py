@@ -5,8 +5,8 @@
 立刻生效。也正因为如此，它是「可扫描的超参」，不是常量。
 
 用法：
-    poetry run python scripts/rag_rerank_sweep.py --tag base
-    poetry run python scripts/rag_rerank_sweep.py --tag base --limits 280,400,600
+    poetry run python scripts/rag/eval/rag_rerank_sweep.py --tag base
+    poetry run python scripts/rag/eval/rag_rerank_sweep.py --tag base --limits 280,400,600
 """
 
 import argparse
@@ -18,13 +18,13 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag import retriever as R  # noqa: E402
 from app.services.rag.rerank import DEFAULT_MODEL  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 PROBE_K = 30  # 与 rag_eval.py 一致：三个指标从同一份 30 条结果算
 
 

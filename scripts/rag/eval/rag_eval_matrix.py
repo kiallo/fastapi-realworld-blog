@@ -1,8 +1,8 @@
 """四组对比：全库 / 单篇 × 重排 开 / 关，只看 81 道「gold 只有一篇」的题。
 
 用法：
-    poetry run python scripts/rag_eval_matrix.py
-    poetry run python scripts/rag_eval_matrix.py --dump "D:/…/eval_matrix.json"
+    poetry run python scripts/rag/eval/rag_eval_matrix.py
+    poetry run python scripts/rag/eval/rag_eval_matrix.py --dump "D:/…/eval_matrix.json"
 
 ★ 为什么是 81 题：单篇范围需要一个 scope，只能取这道题 gold 的那一篇。
   85 题里有 4 题 gold 有两篇——给谁都不对（给两篇就成两次检索），所以排除并在表头写明。
@@ -25,7 +25,7 @@ from pathlib import Path
 import asyncpg
 
 SCRIPTS = Path(__file__).resolve().parent
-ROOT = SCRIPTS.parent
+ROOT = Path(__file__).resolve().parents[3]
 # scripts/ 不是包；把两个目录都压进 path，从任何 cwd 跑都能 import 到 rag_eval
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT))

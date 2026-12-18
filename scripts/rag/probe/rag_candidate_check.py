@@ -5,7 +5,7 @@ RECALL_N 管两件事：每路召回几条、去重后留几篇。45 篇文章�
 真正进重排的篇数远小于 30。
 
 用法：
-    poetry run python scripts/rag_candidate_check.py
+    poetry run python scripts/rag/probe/rag_candidate_check.py
 """
 
 import asyncio
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import (
@@ -26,7 +26,7 @@ from app.services.rag.retriever import (
     Retriever,
 )
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 
 
 async def main() -> None:

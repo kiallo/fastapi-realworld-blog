@@ -6,7 +6,7 @@
   真关掉     ENABLED=False                            ← 连 SQL 都不发
 
 用法：
-    poetry run python scripts/rag_route_check.py
+    poetry run python scripts/rag/probe/rag_route_check.py
 """
 
 import asyncio
@@ -17,12 +17,12 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag import retriever as R  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 PROBE_K = 30
 TOPK = 5
 

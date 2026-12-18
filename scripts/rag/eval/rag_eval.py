@@ -5,9 +5,9 @@
   - term / desc 是本课新增的术语题与描述题，单独看，不和 legacy 混。
 
 用法：
-    poetry run python scripts/rag_eval.py
-    poetry run python scripts/rag_eval.py --rerank --dump eval_rerank.json
-    poetry run python scripts/rag_eval.py --rerank --baseline eval_norerank.json
+    poetry run python scripts/rag/eval/rag_eval.py
+    poetry run python scripts/rag/eval/rag_eval.py --rerank --dump eval_rerank.json
+    poetry run python scripts/rag/eval/rag_eval.py --rerank --baseline eval_norerank.json
 """
 
 import argparse
@@ -18,12 +18,12 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "eval" / "questions.jsonl"
+QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
 
 # 固定捞 30 条：三个指标必须从同一份结果算，否则互相矛盾时无法判断谁错了。
 PROBE_K = 30

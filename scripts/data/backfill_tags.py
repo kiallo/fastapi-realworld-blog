@@ -1,8 +1,8 @@
 """把 data/article_tags.json 的 slug→标签映射回填到 tags / articles_to_tags。
 
 用法：
-    poetry run python scripts/backfill_tags.py --dry-run   # 只看不写
-    poetry run python scripts/backfill_tags.py             # 真回填
+    poetry run python scripts/data/backfill_tags.py --dry-run   # 只看不写
+    poetry run python scripts/data/backfill_tags.py             # 真回填
 
 行为：
 - 缺的标签先 INSERT INTO tags ... ON CONFLICT DO NOTHING
@@ -21,12 +21,12 @@ from pathlib import Path
 import asyncpg
 import redis.asyncio as redis
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.core.cache import ArticleCache  # noqa: E402
 from app.core.config import get_app_settings  # noqa: E402
 
-TAGS_PATH = Path(__file__).resolve().parents[1] / "data" / "article_tags.json"
+TAGS_PATH = Path(__file__).resolve().parents[2] / "data" / "article_tags.json"
 
 
 def load_tag_map() -> dict[str, list[str]]:

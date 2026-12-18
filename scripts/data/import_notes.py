@@ -1,9 +1,9 @@
 """把 Markdown 笔记导入 articles 表，作为 RAG 语料。
 
 用法：
-    poetry run python scripts/import_notes.py --dry-run          # 只看不写
-    poetry run python scripts/import_notes.py --author TTT       # 真写
-    poetry run python scripts/import_notes.py --author TTT --dir "D:/language/codex/学习"
+    poetry run python scripts/data/import_notes.py --dry-run          # 只看不写
+    poetry run python scripts/data/import_notes.py --author TTT       # 真写
+    poetry run python scripts/data/import_notes.py --author TTT --dir "D:/language/codex/学习"
 
 行为：
 - 标题取 Markdown 的一级标题（没有就用文件名）
@@ -24,14 +24,14 @@ import asyncpg
 import redis.asyncio as redis
 from slugify import slugify
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.core.cache import ArticleCache  # noqa: E402
 from app.core.config import get_app_settings  # noqa: E402
 
 SKIP_PARTS = ("00_学习路线", "项目改造")  # 目录索引类文件，不是知识内容
-DESCRIPTIONS_PATH = Path(__file__).resolve().parents[1] / "data" / "article_descriptions.json"
-TAGS_PATH = Path(__file__).resolve().parents[1] / "data" / "article_tags.json"
+DESCRIPTIONS_PATH = Path(__file__).resolve().parents[2] / "data" / "article_descriptions.json"
+TAGS_PATH = Path(__file__).resolve().parents[2] / "data" / "article_tags.json"
 
 
 def load_tags() -> dict[str, list[str]]:

@@ -9,7 +9,7 @@
 才谈得上判断哪一列检索对了。
 
 用法：
-    poetry run python scripts/rag_chat_check.py
+    poetry run python scripts/rag/probe/rag_chat_check.py
 
 ⚠️ 需要库里有索引（3642 块）；没跑过 rag_index.py 会全是空结果。
 ⚠️ 需要 LLM_API_KEY；没配就只打前两列。
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import asyncpg
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.answer import build_answer_service  # noqa: E402

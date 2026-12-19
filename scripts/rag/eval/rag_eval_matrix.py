@@ -2,7 +2,9 @@
 
 用法：
     poetry run python scripts/rag/eval/rag_eval_matrix.py
-    poetry run python scripts/rag/eval/rag_eval_matrix.py --dump "D:/…/eval_matrix.json"
+    poetry run python scripts/rag/eval/rag_eval_matrix.py --dump eval_matrix.json
+
+`--dump` 的相对路径统一解析到仓库根 `eval_results/`；绝对路径原样使用。
 
 ★ 为什么是 81 题：单篇范围需要一个 scope，只能取这道题 gold 的那一篇。
   85 题里有 4 题 gold 有两篇——给谁都不对（给两篇就成两次检索），所以排除并在表头写明。
@@ -31,7 +33,12 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT))
 
 # isort 把 rag_eval 当第三方（scripts/ 不是包），所以排在 app 前面；不影响运行
-from rag_eval import PROBE_K, load_questions, summarize  # noqa: E402
+from rag_eval import (  # noqa: E402
+    PROBE_K,
+    load_questions,
+    resolve_eval_path,
+    summarize,
+)
 
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
@@ -188,7 +195,9 @@ async def main(dump: str) -> None:
     print(f"结论：{'关掉单篇重排' if verdict['drop'] else '保留单篇重排'}")
 
     if dump:
-        Path(dump).write_text(
+        dump_path = resolve_eval_path(dump)
+        dump_path.parent.mkdir(parents=True, exist_ok=True)
+        dump_path.write_text(
             json.dumps(
                 {
                     "questions": len(questions),
@@ -217,11 +226,13 @@ async def main(dump: str) -> None:
             ),
             encoding="utf-8",
         )
-        print(f"\n逐题结果已写入 {dump}")
+        print(f"\n逐题结果已写入 {dump_path}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dump", default="", help="把 81 题四组名次写成 JSON")
+    ap.add_argument(
+        "--dump", default="", help="把 81 题四组名次写成 JSON（相对路径落到 eval_results/）"
+    )
     args = ap.parse_args()
     asyncio.run(main(args.dump))

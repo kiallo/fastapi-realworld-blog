@@ -49,6 +49,8 @@
 | `rag_rerank_ab.py` | 重排 A/B：同一批候选，只换喂给重排的文本 |
 | `rag_rerank_sweep.py` | 扫 `RERANK_MAX_CHARS`：同一套题改喂重排的字数 |
 
+> 评测 dump 的相对路径统一落在仓库根 `eval_results/`（已在 `.gitignore`）；`--baseline` 相对路径也按该目录解析；绝对路径原样使用。
+
 ## rag/probe/ —— 只读探针与体检
 
 | 文件 | 用途 |

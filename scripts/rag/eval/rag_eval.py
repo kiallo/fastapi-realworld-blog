@@ -8,6 +8,8 @@
     poetry run python scripts/rag/eval/rag_eval.py
     poetry run python scripts/rag/eval/rag_eval.py --rerank --dump eval_rerank.json
     poetry run python scripts/rag/eval/rag_eval.py --rerank --baseline eval_norerank.json
+
+`--dump` / `--baseline` 的相对路径统一解析到仓库根 `eval_results/`；绝对路径原样使用。
 """
 
 import argparse
@@ -23,7 +25,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from app.core.config import get_app_settings  # noqa: E402
 from app.services.rag.retriever import Retriever  # noqa: E402
 
-QUESTIONS = Path(__file__).resolve().parents[3] / "data" / "eval" / "questions.jsonl"
+ROOT = Path(__file__).resolve().parents[3]
+EVAL_OUT_DIR = ROOT / "eval_results"
+QUESTIONS = ROOT / "data" / "eval" / "questions.jsonl"
+
+
+def resolve_eval_path(raw: str) -> Path:
+    """`--dump` / `--baseline`：相对文件名统一落到 `eval_results/`；绝对路径原样用。"""
+    path = Path(raw)
+    return path if path.is_absolute() else EVAL_OUT_DIR / path
+
 
 # 固定捞 30 条：三个指标必须从同一份结果算，否则互相矛盾时无法判断谁错了。
 PROBE_K = 30
@@ -40,7 +51,7 @@ def load_questions() -> list[dict]:
 
 def load_dump(path: str) -> dict[str, int]:
     """读上一轮的 dump，返回 {问题: 名次}。0 表示没进前 30。"""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(resolve_eval_path(path).read_text(encoding="utf-8"))
     return {item["q"]: int(item["rank"]) for item in data}
 
 
@@ -99,10 +110,12 @@ async def main(top_k: int, rerank: bool, dump: str, baseline: str) -> None:
                 print(f"[{flag:>4}] rank={rank or '-':>2} {note:<14} {item['q']}")
 
             if dump:
-                Path(dump).write_text(
+                dump_path = resolve_eval_path(dump)
+                dump_path.parent.mkdir(parents=True, exist_ok=True)
+                dump_path.write_text(
                     json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
                 )
-                print(f"\n逐题结果已写入 {dump}")
+                print(f"\n逐题结果已写入 {dump_path}")
     finally:
         await pool.close()
 
@@ -111,7 +124,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--topk", type=int, default=5)
     ap.add_argument("--rerank", action="store_true", help="开启交叉编码器重排")
-    ap.add_argument("--dump", default="", help="把逐题结果写成 JSON")
-    ap.add_argument("--baseline", default="", help="与上一份 dump 对比名次")
+    ap.add_argument("--dump", default="", help="把逐题结果写成 JSON（相对路径落到 eval_results/）")
+    ap.add_argument(
+        "--baseline", default="", help="与上一份 dump 对比名次（相对路径落到 eval_results/）"
+    )
     args = ap.parse_args()
     asyncio.run(main(args.topk, args.rerank, args.dump, args.baseline))

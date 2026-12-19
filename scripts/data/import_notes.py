@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from app.core.cache import ArticleCache  # noqa: E402
 from app.core.config import get_app_settings  # noqa: E402
 
-SKIP_PARTS = ("00_学习路线", "项目改造")  # 目录索引类文件，不是知识内容
+SKIP_PARTS = ("00_学习路线", "项目改造", "项目演进实战")  # 目录索引/工程教案，不是知识内容
 DESCRIPTIONS_PATH = Path(__file__).resolve().parents[2] / "data" / "article_descriptions.json"
 TAGS_PATH = Path(__file__).resolve().parents[2] / "data" / "article_tags.json"
 

@@ -28,6 +28,7 @@
 | `classify_lessons.py` | 按 slug 前缀把文章归位到系列（`collection_id` / `lesson_no` / `lesson_sub`） |
 | `backfill_tags.py` | 按 `data/article_tags.json` 回填 `tags` / `articles_to_tags`，并清 `articles:*` 缓存 |
 | `set_visibility.py` | 按 slug 标公开 / 仅登录可见（`is_public`），并清文章缓存 |
+| `parse_lesson_structure.py` | 解析教案 Markdown 的元数据/小节/引用与检查点，写入 `lesson_meta` / `lesson_checkpoints` |
 
 ## rag/ —— 建索引与冒烟
 
@@ -48,6 +49,8 @@
 | `rag_report.py` | 一条命令打出检索层关键数字 |
 | `rag_rerank_ab.py` | 重排 A/B：同一批候选，只换喂给重排的文本 |
 | `rag_rerank_sweep.py` | 扫 `RERANK_MAX_CHARS`：同一套题改喂重排的字数 |
+
+> 评测 dump 的相对路径统一落在仓库根 `eval_results/`（已在 `.gitignore`）；`--baseline` 相对路径也按该目录解析；绝对路径原样使用。
 
 ## rag/probe/ —— 只读探针与体检
 

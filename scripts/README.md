@@ -29,6 +29,7 @@
 | `backfill_tags.py` | 按 `data/article_tags.json` 回填 `tags` / `articles_to_tags`，并清 `articles:*` 缓存 |
 | `set_visibility.py` | 按 slug 标公开 / 仅登录可见（`is_public`），并清文章缓存 |
 | `parse_lesson_structure.py` | 解析教案 Markdown 的元数据/小节/引用与检查点，写入 `lesson_meta` / `lesson_checkpoints` |
+| `import_benchmarks.py` | 把 `eval_results/*.json` 与 `scripts/load/results/*.json` 导入 `eval_runs` / `eval_items` / `loadtest_runs`（幂等；失败压测跳过） |
 
 ## rag/ —— 建索引与冒烟
 
@@ -51,6 +52,7 @@
 | `rag_rerank_sweep.py` | 扫 `RERANK_MAX_CHARS`：同一套题改喂重排的字数 |
 
 > 评测 dump 的相对路径统一落在仓库根 `eval_results/`（已在 `.gitignore`）；`--baseline` 相对路径也按该目录解析；绝对路径原样使用。
+> 这些 dump 由 `scripts/data/import_benchmarks.py` 汇总进 `eval_runs` / `eval_items`，供 `/api/benchmarks` 与 `/lab/benchmarks` 读取。
 
 ## rag/probe/ —— 只读探针与体检
 
@@ -70,4 +72,4 @@
 ## load/ —— 压测
 
 `baseline.js`（k6；`WORKLOAD=list_anon|list_auth|detail|mix`）＋ `results/`（逐轮 JSON，已 gitignore）。
-报告：`docs/loadtest-report.md`。
+报告：`docs/loadtest-report.md`。结果 JSON 由 scripts/data/import_benchmarks.py 汇总进 loadtest_runs。

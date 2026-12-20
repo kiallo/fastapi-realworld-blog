@@ -11,6 +11,7 @@
   其次取正文里显式的 `> **一句话简介**：...`；都没有就用标题兜底
 - slug 由文件名拼音化生成；若冲突，追加 -2/-3
 - 已存在同 slug 则更新标题/描述/正文（幂等，可反复跑）
+- 导入/更新成功时写 article_revisions 版本快照；内容没变不建新版（--note 可写变更说明）
 + 标签读 data/article_tags.json（{slug: [tag, ...]}），写 tags 与 articles_to_tags；文件不存在则跳过
 """
 
@@ -28,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.core.cache import ArticleCache  # noqa: E402
 from app.core.config import get_app_settings  # noqa: E402
+from app.services.content.revisions import record_revision  # noqa: E402
 
 SKIP_PARTS = ("00_学习路线", "项目改造", "项目演进实战")  # 目录索引/工程教案，不是知识内容
 DESCRIPTIONS_PATH = Path(__file__).resolve().parents[2] / "data" / "article_descriptions.json"
@@ -130,6 +132,8 @@ async def main(args: argparse.Namespace) -> None:
                     + str([r["username"] for r in await conn.fetch("SELECT username FROM users")])
                 )
 
+            revision_added = 0
+            revision_unchanged = 0
             async with conn.transaction():
                 # 1) 先把映射里的标签补进 tags（一次全建，ON CONFLICT 幂等）
                 for tag in sorted({t for tags in tags_map.values() for t in tags}):
@@ -137,7 +141,7 @@ async def main(args: argparse.Namespace) -> None:
                         "INSERT INTO tags (tag) VALUES ($1) ON CONFLICT (tag) DO NOTHING",
                         tag,
                     )
-                # 2) 逐篇 upsert，顺手写文章-标签关联
+                # 2) 逐篇 upsert，写标签关联，并记录版本快照
                 for slug, title, desc, body in rows:
                     article_id = await conn.fetchval(
                         """
@@ -156,6 +160,18 @@ async def main(args: argparse.Namespace) -> None:
                         body,
                         author_id,
                     )
+                    if await record_revision(
+                        conn,
+                        article_id=int(article_id),
+                        slug=slug,
+                        title=title,
+                        description=desc,
+                        body=body,
+                        note=args.note,
+                    ):
+                        revision_added += 1
+                    else:
+                        revision_unchanged += 1
                     for tag in tags_map.get(slug, []):
                         await conn.execute(
                             """
@@ -171,6 +187,7 @@ async def main(args: argparse.Namespace) -> None:
                 "SELECT count(*) FROM articles WHERE slug = ANY($1::text[])", [r[0] for r in rows]
             )
             print(f"完成：导入/更新 {imported} 篇，articles 现有 {total} 篇")
+            print(f"版本记录：新增 {revision_added} 篇、未变 {revision_unchanged} 篇")
 
         # 列表/详情缓存里还有旧描述：清 articles:*（脚本里复用 ArticleCache，只删文章 key）
         client = redis.Redis(
@@ -191,5 +208,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=r"D:/language/codex/学习")
     ap.add_argument("--author", default="TTT")
+    ap.add_argument("--note", default="", help="本批次的版本说明（留空自动用初始基线/导入更新）")
     ap.add_argument("--dry-run", action="store_true")
     asyncio.run(main(ap.parse_args()))

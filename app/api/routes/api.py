@@ -6,6 +6,7 @@ from app.api.routes import hello, items
 from app.api.routes import lessons as lessons_routes
 from app.api.routes import progress as progress_routes
 from app.api.routes import rag as rag_routes
+from app.api.routes import updates as updates_routes
 from app.api.routes import users
 from app.api.routes.articles import articles_summary
 from app.api.routes.articles.articles_common import router as articles_common_router
@@ -38,6 +39,7 @@ router.include_router(rag_routes.router, prefix="/rag", tags=["rag"])
 router.include_router(collections_routes.router)
 router.include_router(progress_routes.router)
 router.include_router(lessons_routes.router)
+router.include_router(updates_routes.router)
 
 # ★ 能力层（第 08 课）：学习用的演示路由公网下架（DEMO_ROUTES_ENABLED=false）
 if settings.demo_routes_enabled:

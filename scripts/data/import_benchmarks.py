@@ -85,9 +85,7 @@ async def import_eval_runs(
             unchanged += 1
             continue
 
-        recall_5, recall_30, mrr_10 = summarize_ranks(
-            [int(item["rank"]) for item in data]
-        )
+        recall_5, recall_30, mrr_10 = summarize_ranks([int(item["rank"]) for item in data])
         name = path.stem.removeprefix("eval_")
         recorded_at = parse_recorded_at(path)
 

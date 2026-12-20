@@ -24,7 +24,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| `import_notes.py` | 把 Markdown 笔记导入 `articles`（简介读 `data/article_descriptions.json`、标签读 `data/article_tags.json`） |
+| `import_notes.py` | 把 Markdown 笔记导入 `articles`（简介读 `data/article_descriptions.json`、标签读 `data/article_tags.json`）；导入时写 article_revisions 版本快照（内容不变不建新版） |
 | `classify_lessons.py` | 按 slug 前缀把文章归位到系列（`collection_id` / `lesson_no` / `lesson_sub`） |
 | `backfill_tags.py` | 按 `data/article_tags.json` 回填 `tags` / `articles_to_tags`，并清 `articles:*` 缓存 |
 | `set_visibility.py` | 按 slug 标公开 / 仅登录可见（`is_public`），并清文章缓存 |

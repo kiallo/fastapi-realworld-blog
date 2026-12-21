@@ -1,4 +1,4 @@
-"""把教案 Markdown 的结构解析进 lesson_meta / lesson_checkpoints。
+"""把教案 Markdown 的结构解析进 lesson_meta / lesson_checkpoints / lesson_edges。
 
 用法：
     poetry run python scripts/data/parse_lesson_structure.py --dry-run
@@ -21,6 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from import_notes import collect  # noqa: E402
 
 from app.core.config import get_app_settings  # noqa: E402
+from app.services.content.graph import (  # noqa: E402
+    CourseRef,
+    EdgeRow,
+    build_number_map,
+    build_series_edges,
+    extract_reference_edges,
+)
 
 LESSON_ROOT = Path("D:/language/codex/学习")
 FENCE_RE = re.compile(r"^\s*```")
@@ -98,11 +105,12 @@ def parse_structure(body: str) -> tuple[list[CheckpointRow], int, int]:
 
 def build_rows(
     root: Path,
-) -> tuple[list[MetaRow], list[CheckpointRowWithSlug]]:
-    """扫教案 → (meta 行列表, checkpoint 行列表)；不连数据库。"""
+) -> tuple[list[MetaRow], list[CheckpointRowWithSlug], dict[str, str]]:
+    """扫教案 → (meta 行列表, checkpoint 行列表, {slug: 正文})；不连数据库。"""
     items = collect(root)
     used_slugs: set[str] = set()
     meta_rows: list[MetaRow] = []
+    bodies: dict[str, str] = {}
     checkpoint_rows: list[CheckpointRowWithSlug] = []
 
     for path, _title, _description, body in items:
@@ -137,7 +145,9 @@ def build_rows(
                 }
             )
 
-    return meta_rows, checkpoint_rows
+        bodies[slug] = body
+
+    return meta_rows, checkpoint_rows, bodies
 
 
 def print_preview(meta_rows: list[MetaRow], checkpoint_rows: list[CheckpointRowWithSlug]) -> None:
@@ -159,8 +169,18 @@ def print_preview(meta_rows: list[MetaRow], checkpoint_rows: list[CheckpointRowW
         )
 
 
+def build_edge_rows(courses: list[CourseRef], bodies: dict[str, str]) -> list[EdgeRow]:
+    """正文引用边 + 课表相邻边；全量重算，不读旧边。"""
+    number_to_slug = build_number_map(courses)
+    edges: list[EdgeRow] = []
+    for slug, body in bodies.items():
+        edges.extend(extract_reference_edges(slug, body, number_to_slug))
+    edges.extend(build_series_edges(courses))
+    return edges
+
+
 async def main(dry_run: bool) -> None:
-    meta_rows, checkpoint_rows = build_rows(LESSON_ROOT)
+    meta_rows, checkpoint_rows, bodies = build_rows(LESSON_ROOT)
     print_preview(meta_rows, checkpoint_rows)
 
     if dry_run:
@@ -179,6 +199,27 @@ async def main(dry_run: bool) -> None:
                     "articles 表里找不到这些 slug，先跑 import_notes.py：\n  "
                     + "\n  ".join(missing)
                 )
+
+            course_rows = await conn.fetch("""
+                SELECT a.slug, c.slug AS series, a.lesson_no, a.lesson_sub
+                FROM articles a
+                JOIN collections c ON c.id = a.collection_id
+                WHERE a.lesson_no IS NOT NULL
+                """)
+            courses = [
+                CourseRef(
+                    slug=str(r["slug"]),
+                    series=str(r["series"]),
+                    lesson_no=int(r["lesson_no"]),
+                    lesson_sub=int(r["lesson_sub"]),
+                )
+                for r in course_rows
+            ]
+            edge_rows = build_edge_rows(courses, bodies)
+            edge_payload = [
+                (e.src_slug, e.dst_slug, e.relation, e.weight, e.evidence) for e in edge_rows
+            ]
+            parsed_slugs = [str(r["slug"]) for r in meta_rows]
 
             meta_payload = [
                 (
@@ -237,16 +278,37 @@ async def main(dry_run: bool) -> None:
                     """,
                     checkpoint_payload,
                 )
+                await conn.execute(
+                    "DELETE FROM lesson_edges WHERE src_slug = ANY($1::text[])",
+                    parsed_slugs,
+                )
+                await conn.executemany(
+                    """
+                    INSERT INTO lesson_edges
+                        (src_slug, dst_slug, relation, weight, evidence, parsed_at)
+                    VALUES ($1,$2,$3,$4,$5, now())
+                    """,
+                    edge_payload,
+                )
 
             stat = await conn.fetchrow("""
                 SELECT (SELECT count(*) FROM lesson_meta) AS metas,
-                       (SELECT count(*) FROM lesson_checkpoints) AS points
+                       (SELECT count(*) FROM lesson_checkpoints) AS points,
+                       (SELECT count(*) FROM lesson_edges) AS edges
                 """)
+            relation_counts: dict[str, int] = {}
+            for edge in edge_rows:
+                relation_counts[edge.relation] = relation_counts.get(edge.relation, 0) + 1
+            summary = " / ".join(
+                f"{name} {count}" for name, count in sorted(relation_counts.items())
+            )
             print(
                 f"写入 lesson_meta {len(meta_rows)} 篇、lesson_checkpoints {len(checkpoint_rows)} 条"
             )
+            print(f"写入 lesson_edges {len(edge_rows)} 条（{summary}）")
             print(
-                f"库内合计：lesson_meta {stat['metas']} 篇｜lesson_checkpoints {stat['points']} 条"
+                f"库内合计：lesson_meta {stat['metas']} 篇｜"
+                f"lesson_checkpoints {stat['points']} 条｜lesson_edges {stat['edges']} 条"
             )
     finally:
         await pool.close()

@@ -28,7 +28,7 @@
 | `classify_lessons.py` | 按 slug 前缀把文章归位到系列（`collection_id` / `lesson_no` / `lesson_sub`） |
 | `backfill_tags.py` | 按 `data/article_tags.json` 回填 `tags` / `articles_to_tags`，并清 `articles:*` 缓存 |
 | `set_visibility.py` | 按 slug 标公开 / 仅登录可见（`is_public`），并清文章缓存 |
-| `parse_lesson_structure.py` | 解析教案 Markdown 的元数据/小节/引用与检查点，写入 `lesson_meta` / `lesson_checkpoints` |
+| `parse_lesson_structure.py` | 解析教案 Markdown 的元数据/小节/引用与检查点，写入 `lesson_meta` / `lesson_checkpoints`，并抽 `lesson_edges` 引用边与课表相邻边 |
 | `import_benchmarks.py` | 把 `eval_results/*.json` 与 `scripts/load/results/*.json` 导入 `eval_runs` / `eval_items` / `loadtest_runs`（幂等；失败压测跳过） |
 
 ## rag/ —— 建索引与冒烟

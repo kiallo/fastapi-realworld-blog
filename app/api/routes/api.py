@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.routes import authentication
 from app.api.routes import benchmarks as benchmarks_routes
 from app.api.routes import collections as collections_routes
+from app.api.routes import graph as graph_routes
 from app.api.routes import hello, items
 from app.api.routes import lessons as lessons_routes
 from app.api.routes import progress as progress_routes
@@ -42,6 +43,7 @@ router.include_router(progress_routes.router)
 router.include_router(lessons_routes.router)
 router.include_router(updates_routes.router)
 router.include_router(benchmarks_routes.router)
+router.include_router(graph_routes.router)
 
 # ★ 能力层（第 08 课）：学习用的演示路由公网下架（DEMO_ROUTES_ENABLED=false）
 if settings.demo_routes_enabled:
